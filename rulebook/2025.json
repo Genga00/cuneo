@@ -1,0 +1,1789 @@
+{
+  "schema_version": "1.2.0",
+  "tax_year": 2025,
+  "case_profile": {
+    "description": "Lavoratore dipendente privato, tempo indeterminato, full time, CCNL Terziario Distribuzione e Servizi Confcommercio, residente a Milano, iscritto INPS dopo il 31 dicembre 1995, nessun familiare a carico. Azienda con più di quindici dipendenti, sede Milano.",
+    "assumptions": [
+      "Il massimale contributivo si applica perché il lavoratore e un nuovo iscritto senza anzianità anteriore al 1996.",
+      "Il reddito complessivo coincide con l'imponibile fiscale: nessun altro reddito, nessun onere deducibile.",
+      "Il rapporto dura l'intero anno, quindi il ragguaglio ai giorni vale uno.",
+      "Nessun fringe benefit e nessuna somma esclusa dall'imponibile fiscale ma inclusa in quello contributivo.",
+      "Il numero di mensilità del CCNL è un parametro del contratto: il motore lo espone come input selezionabile fra 12, 13 e 14, con il default dichiarato in conventions.monthly_installments_default. La Fase 0 non ha raccolto un URL citabile per il CCNL, quindi il default resta a fonte non confermata.",
+      "Il netto mensile medio è il netto annuo diviso per il numero di mensilità scelto. In busta paga la mensilità aggiuntiva segue regole proprie, perché le detrazioni per lavoro dipendente sono rapportate ai giorni del periodo di paga e non spettano di nuovo sulla tredicesima. Il motore non modella questa differenza: sposta il netto fra un mese e l'altro e lascia invariato il totale annuo, che è la grandezza su cui il motore risponde."
+    ]
+  },
+  "chain": [
+    "employee_contributions",
+    "taxable_income",
+    "gross_tax",
+    "tax_credits",
+    "local_surtaxes",
+    "net_additions"
+  ],
+  "conventions": {
+    "days_in_year": {
+      "value": 365,
+      "source": {
+        "reference": "Art. 13 comma 1 TUIR: la detrazione è rapportata al periodo di lavoro nell'anno, su base di 365 giorni.",
+        "url": "https://www.brocardi.it/testo-unico-imposte-redditi/titolo-i/capo-i/art13.html",
+        "url_origin": "phase_0",
+        "verification": "non confermato",
+        "note": "La Fase 0 ha letto l'articolo su un mirror e non su Normattiva."
+      }
+    },
+    "rounding_step": {
+      "value": 0.01,
+      "source": {
+        "reference": "Nessuna fonte primaria individuata in Fase 0 che fissi in modo centralizzato le regole di arrotondamento della catena di calcolo in busta paga. Il valore riflette la prassi corrente dei sostituti d'imposta, che arrotonda al centesimo di euro a ogni passaggio monetario.",
+        "url": null,
+        "url_origin": "unavailable",
+        "verification": "non confermato",
+        "note": "Da chiudere cercando le istruzioni della Certificazione Unica, i provvedimenti dell'Agenzia delle Entrate sui modelli dichiarativi o la prassi INPS Uniemens."
+      }
+    },
+    "contribution_relief_annualization": {
+      "monthly_threshold_installment_basis": 13,
+      "excluded_installments": [
+        "thirteenth",
+        "fourteenth"
+      ],
+      "source": {
+        "reference": "Circolare INPS n. 11 del 16 gennaio 2024, istruzioni operative sull'esonero IVS 2024 (art. 1 comma 15 L. 30 dicembre 2023 n. 213): le soglie mensili di 1.923 e 2.692 euro sono parametrate su base mensile per tredici mensilità, al netto del rateo di tredicesima; la tredicesima e, dove prevista, la quattordicesima mensilità sono escluse dall'applicazione dell'esonero.",
+        "url": "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2024.01.lavoratori-dipendenti-esonero-dei-contributi-previdenziali-2024.html",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria citata da secondarie concordanti",
+        "note": "Testo integrale della circolare non letto: il PDF non è raggiungibile con gli strumenti di questa sessione e la pagina INPS restituisce solo la navigazione del portale. Tre fonti professionali indipendenti (assimpredilance.it, hr-link.it, e una sintesi aggregata equivalente a consulentidellavoro.it) citano lo stesso numero di circolare e riportano la stessa regola con formulazione quasi identica: soglia su tredici mensilità, tredicesima e quattordicesima escluse dall'esonero. La base di tredici mensilità è quella che la circolare stessa assume come riferimento standard; non specifica come trattare una quattordicesima ulteriore oltre alla tredicesima, se non per dire che è anch'essa esclusa dal beneficio. Il motore applica la percentuale individuata sulla quota di contribuzione IVS ordinaria attribuibile ai dodici mesi ordinari, escludendo la quota dovuta su tredicesima e su un'eventuale quattordicesima: la ripartizione esatta di employee_ordinary_contribution fra mesi ordinari ed eventuali mensilità aggiuntive resta un punto da chiudere in sede di implementazione del motore, dichiarato qui invece che stimato."
+      }
+    },
+    "rounding_applies_at": {
+      "value": "chain_hook",
+      "source": {
+        "reference": "Decisione di prodotto CUNEO. L'arrotondamento al passo di conventions.rounding_step si applica all'importo cumulato a ciascuno dei sei punti di innesto elencati in chain, subito dopo il calcolo di quel punto e prima di passare al punto successivo. Gli istituti agganciati allo stesso punto non si arrotondano separatamente: si arrotonda il totale del punto.",
+        "url": null,
+        "url_origin": "unavailable",
+        "verification": "non confermato",
+        "note": "Nessuna fonte primaria fissa questo livello di granularità, come già per rounding_step. Se il motore dovesse in futuro esporre un dettaglio riga per riga della busta paga, con arrotondamento di ogni singola voce, questa convenzione andrebbe rivista: due implementazioni che arrotondano a livelli diversi producono oggi risultati diversi sui centesimi, ed è questo lo scarto che la convenzione chiude."
+      }
+    },
+    "local_surtaxes_rounding_applies_at": {
+      "value": "registry_entry",
+      "source": {
+        "reference": "Decisione di prodotto CUNEO. L'addizionale regionale e l'addizionale comunale sono due prelievi distinti, dovuti a due enti diversi. Ciascuna si arrotonda al passo di conventions.rounding_step per conto proprio, prima di sommarsi nel totale del punto local_surtaxes della catena. È un'eccezione dichiarata a conventions.rounding_applies_at, che per gli altri cinque punti arrotonda una sola volta l'importo cumulato del punto.",
+        "url": null,
+        "url_origin": "unavailable",
+        "verification": "non confermato",
+        "note": "Nessuna fonte primaria fissa questo livello di granularità, come già per rounding_step e rounding_applies_at. La scelta segue la prassi dei cedolini, dove regionale e comunale compaiono come due righe distinte, ciascuna arrotondata al centesimo per conto proprio."
+      }
+    },
+    "rounding_tie_break": {
+      "value": "round_half_up",
+      "source": {
+        "reference": "Decisione di prodotto CUNEO. Sul mezzo centesimo esatto l'arrotondamento va verso l'alto in valore assoluto: 0,005 diventa 0,01. Gli importi della catena di calcolo sono tutti non negativi, quindi qui \"verso l'alto in valore assoluto\" coincide con \"verso l'alto\".",
+        "url": null,
+        "url_origin": "unavailable",
+        "verification": "non confermato",
+        "note": "Nessuna fonte primaria fissa la regola di parità per l'arrotondamento in busta paga, come già per rounding_step. La scelta segue la prassi contabile più diffusa in Italia. Un'implementazione che arrotondasse per difetto sul mezzo centesimo produrrebbe uno scarto sistematico, piccolo ma ricorrente, su ogni caso golden con un importo a metà centesimo esatto."
+      }
+    },
+    "source_value_precision": {
+      "value": "exact_source_figure",
+      "source": {
+        "reference": "Decisione di prodotto CUNEO. I parametri numerici del rulebook riportano la cifra esatta pubblicata dalla fonte primaria, anche quando ha più di due decimali. Il rulebook non pre-arrotonda un valore per farlo combaciare con il passo di conventions.rounding_step: l'arrotondamento al centesimo appartiene al motore e si applica secondo conventions.rounding_applies_at, mai ai valori letti dal rulebook.",
+        "url": null,
+        "url_origin": "unavailable",
+        "verification": "non confermato",
+        "note": "Il caso concreto che ha imposto questa scelta è employee_contributions.annual_contribution_ceiling del 2025: la circolare INPS di conguaglio riporta 120.606,90 euro, la circolare di inizio anno arrotonda a 120.607,00. Il valore nel rulebook è stato corretto a 120.606,90 per applicare questa convenzione. La stessa regola vale per ogni altro parametro con più di due decimali nella fonte primaria."
+      }
+    },
+    "monthly_installments_default": {
+      "value": 14,
+      "source": {
+        "reference": "Decisione di prodotto CUNEO, dichiarata e non normativa. Il motore espone il numero di mensilità come input selezionabile fra 12, 13 e 14, con questo valore di default. L'output si chiama netto mensile medio su N mensilità.",
+        "url": null,
+        "url_origin": "unavailable",
+        "verification": "non confermato",
+        "note": "Il default riflette il CCNL Terziario Distribuzione e Servizi Confcommercio del case_profile, che prevede tredicesima e quattordicesima. La Fase 0 non ha raccolto un URL citabile per il testo del CCNL che fissa il numero di mensilità: il default resta selezionabile dall'utente proprio perché non poggia su una fonte confermata."
+      }
+    },
+    "supplementary_treatment_second_band_proration": {
+      "value": true,
+      "source": {
+        "reference": "Art. 1 comma 2 D.L. 5 febbraio 2020 n. 3 conv. L. 2 aprile 2020 n. 21: \"Il trattamento integrativo di cui al comma 1 è rapportato al periodo di lavoro.\" Il comma 2 non distingue fra le due fasce di reddito disciplinate dal comma 1: si riferisce al trattamento integrativo nel suo complesso.",
+        "url": "https://www.gazzettaufficiale.it/eli/id/2025/01/20/25A00110/sg",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria letta",
+        "note": "Il testo ammette anche una lettura diversa, per cui il ragguaglio varrebbe solo per la prima fascia, perché l'importo della seconda deriva già da una differenza fra grandezze a loro volta ragguagliate. La verifica sulle fonti primarie lascia il punto aperto per questa ragione. Fra le due letture questa convenzione sceglie quella più aderente al testo letterale del comma 2 e più prudente: senza ragguaglio un rapporto di lavoro breve nella fascia 15.000-28.000 euro riceverebbe l'intero importo fino a 1.200 euro invece di una quota proporzionale ai giorni lavorati, sovrastimando il beneficio."
+      }
+    }
+  },
+  "employee_contributions": {
+    "ivs_rate": {
+      "value": 0.0919,
+      "source": {
+        "reference": "Aliquota IVS del Fondo Pensioni Lavoratori Dipendenti a carico del lavoratore privato non dirigente, art. 3-bis D.L. 384/1992 conv. L. 438/1992 e assestamenti successivi.",
+        "url": "https://www.inps.it/it/it/inps-comunica/diritti-e-obblighi-in-materia-di-sicurezza-sociale-nell-unione-e/per-le-imprese/aliquote-contributive.html",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria letta",
+        "note": "Valore strutturale, non oggetto di circolari annuali. La Fase 0 non ha reperito un atto che ne certifichi l'invarianza anno per anno."
+      }
+    },
+    "additional_rate_above_first_bracket": {
+      "value": 0.01,
+      "source": {
+        "reference": "Art. 3-ter D.L. 384/1992 conv. L. 438/1992, aliquota aggiuntiva dell'1 per cento sulla quota eccedente la prima fascia di retribuzione pensionabile; valore annuo da circolare INPS n. 26 del 30 gennaio 2025.",
+        "url": "https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2025.01.circolare-numero-26-del-30-01-2025_14806.html",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria citata da secondarie concordanti",
+        "note": "Testo integrale della circolare non consultato: i tentativi di lettura hanno restituito solo la struttura di navigazione della pagina."
+      }
+    },
+    "first_pension_bracket_annual": {
+      "value": 55448,
+      "source": {
+        "reference": "Prima fascia di retribuzione pensionabile ai fini dell'art. 3-ter D.L. 384/1992 conv. L. 438/1992, valore annuo fissato da circolare INPS n. 26 del 30 gennaio 2025.",
+        "url": "https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2025.01.circolare-numero-26-del-30-01-2025_14806.html",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria citata da secondarie concordanti",
+        "note": "La ricerca sul costo del datore non ha reperito il valore 2025; quella sul prelievo del lavoratore lo riporta da fonti secondarie concordanti."
+      }
+    },
+    "annual_contribution_ceiling": {
+      "value": 120606.9,
+      "source": {
+        "reference": "Art. 2 comma 18 L. 8 agosto 1995 n. 335, massimale annuo della base contributiva e pensionabile per i soggetti privi di anzianità contributiva al 31 dicembre 1995; valore annuo da circolare INPS n. 26 del 30 gennaio 2025.",
+        "url": "https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2025/02/Circolare_14820/Allegati/15892_Circolare-numero-38-del-07-02-2025.pdf",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria letta",
+        "note": "Il PDF della circolare INPS n. 38 del 7 febbraio 2025 riporta il valore esatto di 120.606,90 euro. Corretto in Fase 2 da 120.607,00 (arrotondamento di inizio anno) a 120.606,90 (cifra esatta della fonte), per applicare conventions.source_value_precision: il rulebook porta la cifra esatta della fonte, l'arrotondamento al centesimo appartiene al motore."
+      }
+    },
+    "ceiling_applies_to_post_1996_only": {
+      "value": true,
+      "source": {
+        "reference": "Art. 2 comma 18 L. 8 agosto 1995 n. 335: il massimale si applica ai soli iscritti privi di anzianità contributiva al 31 dicembre 1995.",
+        "url": "https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2025.01.circolare-numero-26-del-30-01-2025_14806.html",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria citata da secondarie concordanti",
+        "note": "Per i lavoratori con anzianità anteriore al 1996 il massimale non opera affatto. Il caso base assume sempre nuovo iscritto."
+      }
+    },
+    "minimum_daily_pay": {
+      "value": 57.32,
+      "source": {
+        "reference": "Limite minimo di retribuzione giornaliera imponibile per impiegati e operai, circolare INPS n. 26 del 30 gennaio 2025.",
+        "url": "https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2025.01.circolare-numero-26-del-30-01-2025_14806.html",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria citata da secondarie concordanti",
+        "note": "La ricerca sul prelievo del lavoratore dichiara di non aver reperito questo valore; quella sul costo del datore lo riporta da fonti secondarie concordanti che citano la stessa circolare. Prevale il dato positivo, con lo stato più debole fra i due."
+      }
+    },
+    "minimum_monthly_pay": {
+      "value": null,
+      "source": {
+        "reference": "Limite minimo mensile di retribuzione imponibile, circolare INPS n. 26 del 30 gennaio 2025.",
+        "url": "https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2025.01.circolare-numero-26-del-30-01-2025_14806.html",
+        "url_origin": "phase_0",
+        "verification": "non confermato",
+        "note": "Valore non reperito in Fase 0 per questo anno. Va cercato nel testo integrale della circolare INPS di inizio anno."
+      }
+    }
+  },
+  "income_tax": {
+    "brackets": [
+      {
+        "up_to": 28000,
+        "rate": 0.23,
+        "source": {
+          "reference": "Art. 1, comma 2, lettera a), L. 30 dicembre 2024 n. 207, che modifica in via strutturale l'art. 11 comma 1 TUIR.",
+          "url": "https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.versione=1&art.idGruppo=1&art.flagTipoArticolo=0&art.codiceRedazionale=24G00229&art.idArticolo=1&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.dataPubblicazioneGazzetta=2024-12-31&art.progressivo=1",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria letta",
+          "note": null
+        }
+      },
+      {
+        "up_to": 50000,
+        "rate": 0.35,
+        "source": {
+          "reference": "Art. 1, comma 2, lettera a), L. 30 dicembre 2024 n. 207, che modifica in via strutturale l'art. 11 comma 1 TUIR.",
+          "url": "https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.versione=1&art.idGruppo=1&art.flagTipoArticolo=0&art.codiceRedazionale=24G00229&art.idArticolo=1&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.dataPubblicazioneGazzetta=2024-12-31&art.progressivo=1",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria letta",
+          "note": null
+        }
+      },
+      {
+        "up_to": null,
+        "rate": 0.43,
+        "source": {
+          "reference": "Art. 1, comma 2, lettera a), L. 30 dicembre 2024 n. 207, che modifica in via strutturale l'art. 11 comma 1 TUIR.",
+          "url": "https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.versione=1&art.idGruppo=1&art.flagTipoArticolo=0&art.codiceRedazionale=24G00229&art.idArticolo=1&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.dataPubblicazioneGazzetta=2024-12-31&art.progressivo=1",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria letta",
+          "note": null
+        }
+      }
+    ]
+  },
+  "local_surtaxes": {
+    "due_only_if_net_income_tax_due": {
+      "value": true,
+      "source": {
+        "reference": "Art. 50 comma 2 D.Lgs. 15 dicembre 1997 n. 446 per l'addizionale regionale e art. 1 comma 4 D.Lgs. 28 settembre 1998 n. 360 per l'addizionale comunale: le addizionali sono dovute se, per lo stesso anno, l'imposta sul reddito delle persone fisiche risulta dovuta al netto delle detrazioni e dei crediti spettanti.",
+        "url": null,
+        "url_origin": "unavailable",
+        "verification": "non confermato",
+        "note": "Regola introdotta in Fase 7. Fino a quel momento il motore tratteneva le addizionali anche quando l'imposta netta era zero, fino a 104,55 euro su una RAL di 9.360 nel 2026, e un caso golden scritto a mano aveva consacrato l'errore. Il testo dei due articoli non è stato letto su fonte istituzionale in questa fase: lo stato resta non confermato finché non c'è la lettura diretta."
+      }
+    },
+    "regional": {
+      "default_region": "lombardia",
+      "regions": {
+        "lombardia": {
+          "label": "Lombardia",
+          "mode": "progressive_brackets",
+          "exemption": null,
+          "brackets": [
+            {
+              "up_to": 15000,
+              "rate": 0.0123,
+              "source": {
+                "reference": "Art. 72 comma 1 L.R. Lombardia 14 luglio 2003 n. 10, aliquote pubblicate sul portale del federalismo fiscale del Dipartimento delle Finanze.",
+                "url": "https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?reg=10",
+                "url_origin": "phase_0",
+                "verification": "fonte primaria letta",
+                "note": "Il portale del federalismo fiscale (Dipartimento delle Finanze) e la pagina ufficiale di Regione Lombardia sono stati riletti in Fase 0-ter per il 2025: stessi quattro scaglioni, nessuna modifica intermedia rispetto al 2024. La riga Lombardia della tabella ufficiale dell'Agenzia delle Entrate ha la colonna dei casi particolari vuota: nessun regime agevolato per la Lombardia (lo schema 0,70%/1,23% appartiene al Friuli Venezia Giulia)."
+              }
+            },
+            {
+              "up_to": 28000,
+              "rate": 0.0158,
+              "source": {
+                "reference": "Art. 72 comma 1 L.R. Lombardia 14 luglio 2003 n. 10, aliquote pubblicate sul portale del federalismo fiscale del Dipartimento delle Finanze.",
+                "url": "https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?reg=10",
+                "url_origin": "phase_0",
+                "verification": "fonte primaria letta",
+                "note": "Il portale del federalismo fiscale e la pagina di Regione Lombardia sono stati riletti in Fase 0-ter per il 2025: nessuna modifica rispetto al 2024."
+              }
+            },
+            {
+              "up_to": 50000,
+              "rate": 0.0172,
+              "source": {
+                "reference": "Art. 72 comma 1 L.R. Lombardia 14 luglio 2003 n. 10, aliquote pubblicate sul portale del federalismo fiscale del Dipartimento delle Finanze.",
+                "url": "https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?reg=10",
+                "url_origin": "phase_0",
+                "verification": "fonte primaria letta",
+                "note": "Il portale del federalismo fiscale e la pagina di Regione Lombardia sono stati riletti in Fase 0-ter per il 2025: nessuna modifica rispetto al 2024."
+              }
+            },
+            {
+              "up_to": null,
+              "rate": 0.0173,
+              "source": {
+                "reference": "Art. 72 comma 1 L.R. Lombardia 14 luglio 2003 n. 10, aliquote pubblicate sul portale del federalismo fiscale del Dipartimento delle Finanze.",
+                "url": "https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?reg=10",
+                "url_origin": "phase_0",
+                "verification": "fonte primaria letta",
+                "note": "Il portale del federalismo fiscale e la pagina di Regione Lombardia sono stati riletti in Fase 0-ter per il 2025: nessuna modifica rispetto al 2024."
+              }
+            }
+          ],
+          "reduced_regime": null
+        }
+      }
+    },
+    "municipal": {
+      "default_municipality": "milano",
+      "municipalities": {
+        "milano": {
+          "label": "Milano",
+          "region": "lombardia",
+          "mode": "flat_rate",
+          "exemption": {
+            "threshold": {
+              "value": 23000,
+              "source": {
+                "reference": "Delibera del Comune di Milano n. 46 del 28 settembre 2020 e conferme annuali successive, aliquota e soglia di esenzione pubblicate sul portale del federalismo fiscale del Dipartimento delle Finanze.",
+                "url": "https://www.comune.milano.it/argomenti/tributi/addizionale-comunale-irpef",
+                "url_origin": "phase_0",
+                "verification": "fonte primaria letta",
+                "note": null
+              }
+            },
+            "cliff": {
+              "value": true,
+              "source": {
+                "reference": "Delibera del Comune di Milano n. 46 del 28 settembre 2020: la soglia opera come esenzione secca, non come franchigia.",
+                "url": "https://www.comune.milano.it/argomenti/tributi/addizionale-comunale-irpef",
+                "url_origin": "phase_0",
+                "verification": "fonte primaria letta",
+                "note": "Superata la soglia anche di un euro, l'addizionale si applica sull'intero imponibile e non sulla sola parte eccedente."
+              }
+            }
+          },
+          "brackets": [
+            {
+              "up_to": null,
+              "rate": 0.008,
+              "source": {
+                "reference": "Delibera del Comune di Milano n. 46 del 28 settembre 2020 e conferme annuali successive, aliquota e soglia di esenzione pubblicate sul portale del federalismo fiscale del Dipartimento delle Finanze.",
+                "url": "https://www.comune.milano.it/argomenti/tributi/addizionale-comunale-irpef",
+                "url_origin": "phase_0",
+                "verification": "fonte primaria letta",
+                "note": null
+              }
+            }
+          ],
+          "reduced_regime": null
+        }
+      }
+    }
+  },
+  "institutes": {
+    "employee_contribution_relief": {
+      "label": "Esonero contributivo parziale della quota IVS a carico del lavoratore",
+      "chain_hook": "employee_contributions",
+      "direction": "decrease",
+      "input_variable": "monthly_taxable_pay",
+      "target_variable": "employee_ordinary_contribution",
+      "period": "monthly",
+      "active": {
+        "value": false,
+        "source": {
+          "reference": "Art. 1 comma 15 L. 30 dicembre 2023 n. 213: la misura è delimitata ai periodi di paga del 2024 e non è stata prorogata dalla L. 30 dicembre 2024 n. 207.",
+          "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": "Dal 2025 lo stesso obiettivo passa dalla somma non imponibile e dall'ulteriore detrazione dell'art. 1 commi 4-9 L. 207/2024, che agiscono in due punti diversi e a valle."
+        }
+      },
+      "eligibility": null,
+      "entitlement_gate": null,
+      "bands": [],
+      "note": "Le soglie sono mensili e vanno lette al netto del rateo di tredicesima. La tredicesima e, dove prevista, la quattordicesima sono escluse dall'esonero: non ricevono la riduzione e non concorrono a determinare la soglia mensile. L'esonero riduce solo la quota trattenuta al lavoratore e non incide sull'accredito contributivo, che resta pieno. La convenzione di annualizzazione è fissata in conventions.contribution_relief_annualization ed è indipendente dal numero di mensilità scelto in interfaccia per la mensilizzazione."
+    },
+    "employment_income_tax_credit": {
+      "label": "Detrazione per redditi di lavoro dipendente",
+      "chain_hook": "tax_credits",
+      "direction": "increase",
+      "input_variable": "total_income",
+      "target_variable": null,
+      "period": "annual",
+      "active": {
+        "value": true,
+        "source": {
+          "reference": "Art. 13 comma 1 TUIR come modificato in via strutturale dall'art. 1 comma 2 lettera b) L. 30 dicembre 2024 n. 207.",
+          "url": "https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.versione=1&art.idGruppo=1&art.flagTipoArticolo=0&art.codiceRedazionale=24G00229&art.idArticolo=1&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.dataPubblicazioneGazzetta=2024-12-31&art.progressivo=1",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria letta",
+          "note": "Testo dell'art. 1 comma 2 lett. b) L. 207/2024 letto per intero su gazzettaufficiale.it in Fase 0-ter: la modifica sostituisce solo l'importo del primo periodo della lettera a) (da 1.880 a 1.955 euro). Il resto della struttura, incluso il minimo di 690 euro, resta quello già confermato per il 2024."
+        }
+      },
+      "eligibility": null,
+      "entitlement_gate": null,
+      "bands": [
+        {
+          "up_to": 15000,
+          "constant": 1955,
+          "rate_on_input": 0,
+          "rate_on_target": 0,
+          "linear_term": null,
+          "minimum": 690,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": true,
+          "source": {
+            "reference": "Art. 13 comma 1 TUIR come modificato in via strutturale dall'art. 1 comma 2 lettera b) L. 30 dicembre 2024 n. 207.",
+            "url": "https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.versione=1&art.idGruppo=1&art.flagTipoArticolo=0&art.codiceRedazionale=24G00229&art.idArticolo=1&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.dataPubblicazioneGazzetta=2024-12-31&art.progressivo=1",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria letta",
+            "note": "Testo dell'art. 1 comma 2 lett. b) L. 207/2024 letto per intero su gazzettaufficiale.it in Fase 0-ter: la modifica sostituisce solo l'importo del primo periodo della lettera a) (da 1.880 a 1.955 euro). Il resto della struttura, incluso il minimo di 690 euro, resta quello già confermato per il 2024."
+          }
+        },
+        {
+          "up_to": 25000,
+          "constant": 1910,
+          "rate_on_input": 0,
+          "rate_on_target": 0,
+          "linear_term": {
+            "multiplier": 1190,
+            "anchor": 28000,
+            "divisor": 13000
+          },
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": true,
+          "source": {
+            "reference": "Art. 13 comma 1 TUIR come modificato in via strutturale dall'art. 1 comma 2 lettera b) L. 30 dicembre 2024 n. 207.",
+            "url": "https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.versione=1&art.idGruppo=1&art.flagTipoArticolo=0&art.codiceRedazionale=24G00229&art.idArticolo=1&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.dataPubblicazioneGazzetta=2024-12-31&art.progressivo=1",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria letta",
+            "note": "Testo dell'art. 1 comma 2 lett. b) L. 207/2024 letto per intero su gazzettaufficiale.it in Fase 0-ter: la modifica sostituisce solo l'importo del primo periodo della lettera a) (da 1.880 a 1.955 euro). Il resto della struttura, incluso il minimo di 690 euro, resta quello già confermato per il 2024."
+          }
+        },
+        {
+          "up_to": 28000,
+          "constant": 1975,
+          "rate_on_input": 0,
+          "rate_on_target": 0,
+          "linear_term": {
+            "multiplier": 1190,
+            "anchor": 28000,
+            "divisor": 13000
+          },
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": true,
+          "source": {
+            "reference": "Art. 13 comma 1.1 TUIR: la detrazione del comma 1 è aumentata di 65 euro se il reddito complessivo supera 25.000 euro e non supera 35.000 euro; la struttura della fascia resta quella dell'art. 13 comma 1 lett. b) TUIR.",
+            "url": "https://www.normattiva.it/eli/id/2023/12/30/23G00228/ORIGINAL",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria letta",
+            "note": "Banda nata dalla divisione della fascia 15.000-28.000 nel punto in cui scatta la maggiorazione del comma 1.1. La costante 1.975 somma i 1.910 euro della lettera b) e i 65 euro del comma 1.1. Il comma 1.1 guarda il reddito complessivo, la stessa grandezza dichiarata in input_variable dall'istituto. Testo letto in Fase 0-ter nella nota al D.Lgs. 216/2023, che riporta l'articolo vigente. Il comma 1.1 non è toccato dall'art. 1 comma 2 lett. b) della L. 30 dicembre 2024 n. 207, che sostituisce il solo importo del primo periodo della lettera a)."
+          }
+        },
+        {
+          "up_to": 35000,
+          "constant": 65,
+          "rate_on_input": 0,
+          "rate_on_target": 0,
+          "linear_term": {
+            "multiplier": 1910,
+            "anchor": 50000,
+            "divisor": 22000
+          },
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": true,
+          "source": {
+            "reference": "Art. 13 comma 1.1 TUIR: la detrazione del comma 1 è aumentata di 65 euro se il reddito complessivo supera 25.000 euro e non supera 35.000 euro; la struttura della fascia resta quella dell'art. 13 comma 1 lett. c) TUIR.",
+            "url": "https://www.normattiva.it/eli/id/2023/12/30/23G00228/ORIGINAL",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria letta",
+            "note": "Banda nata dalla divisione della fascia 28.000-50.000 nel punto in cui la maggiorazione del comma 1.1 si esaurisce. La costante 65 è la sola maggiorazione, e il termine lineare resta quello della lettera c). Il comma 1.1 guarda il reddito complessivo, la stessa grandezza dichiarata in input_variable dall'istituto. Testo letto in Fase 0-ter nella nota al D.Lgs. 216/2023, che riporta l'articolo vigente. Il comma 1.1 non è toccato dall'art. 1 comma 2 lett. b) della L. 30 dicembre 2024 n. 207, che sostituisce il solo importo del primo periodo della lettera a)."
+          }
+        },
+        {
+          "up_to": 50000,
+          "constant": 0,
+          "rate_on_input": 0,
+          "rate_on_target": 0,
+          "linear_term": {
+            "multiplier": 1910,
+            "anchor": 50000,
+            "divisor": 22000
+          },
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": true,
+          "source": {
+            "reference": "Art. 13 comma 1 TUIR come modificato in via strutturale dall'art. 1 comma 2 lettera b) L. 30 dicembre 2024 n. 207.",
+            "url": "https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.versione=1&art.idGruppo=1&art.flagTipoArticolo=0&art.codiceRedazionale=24G00229&art.idArticolo=1&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.dataPubblicazioneGazzetta=2024-12-31&art.progressivo=1",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria letta",
+            "note": "Testo dell'art. 1 comma 2 lett. b) L. 207/2024 letto per intero su gazzettaufficiale.it in Fase 0-ter: la modifica sostituisce solo l'importo del primo periodo della lettera a) (da 1.880 a 1.955 euro). Il resto della struttura, incluso il minimo di 690 euro, resta quello già confermato per il 2024."
+          }
+        },
+        {
+          "up_to": null,
+          "constant": 0,
+          "rate_on_input": 0,
+          "rate_on_target": 0,
+          "linear_term": null,
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": true,
+          "source": {
+            "reference": "Art. 13 comma 1 TUIR come modificato in via strutturale dall'art. 1 comma 2 lett. b) L. 30 dicembre 2024 n. 207.",
+            "url": "https://www.brocardi.it/testo-unico-imposte-redditi/titolo-i/capo-i/art13.html",
+            "url_origin": "phase_0",
+            "verification": "non confermato",
+            "note": "La Fase 0 ha letto il testo su un mirror (Brocardi) e non su Normattiva. Riga marcata non_verificato nella ricerca sul prelievo del lavoratore."
+          }
+        }
+      ],
+      "note": "Il ragguaglio guarda ai giorni di durata del rapporto nell'anno, non ai giorni effettivamente lavorati. Le bande leggono il reddito complessivo, che è anche la grandezza del comma 1.1: per questo la maggiorazione di 65 euro sta dentro le bande e non in una regola separata. L'art. 13 comma 1 lett. a) fissa a 1.380 euro il minimo della detrazione per i rapporti a tempo determinato, contro i 690 euro dei rapporti ordinari. Il tempo determinato è fuori dallo scope dichiarato del progetto, quindi il valore non è attivo qui. Così la semplificazione resta dichiarata."
+    },
+    "high_income_tax_credit_reduction": {
+      "label": "Riduzione delle detrazioni per redditi complessivi oltre 200.000 euro",
+      "chain_hook": "tax_credits",
+      "direction": "decrease",
+      "input_variable": "total_income",
+      "target_variable": null,
+      "period": "annual",
+      "active": {
+        "value": false,
+        "source": {
+          "reference": "Art. 1 comma 4 L. 30 dicembre 2025 n. 199, nuovo art. 16-ter comma 5-bis TUIR: misura con effetto dal periodo d'imposta 2026, non prevista per questo anno.",
+          "url": "https://www.gazzettaufficiale.it/eli/gu/2025/12/30/301/so/42/sg/pdf",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria letta",
+          "note": null
+        }
+      },
+      "eligibility": null,
+      "entitlement_gate": null,
+      "bands": [],
+      "note": "Opera sul totale delle detrazioni e non dentro la formula dell'art. 13 TUIR. Il totale delle detrazioni non può scendere sotto zero."
+    },
+    "low_income_exempt_allowance": {
+      "label": "Somma non imponibile per la riduzione del cuneo fiscale",
+      "chain_hook": "net_additions",
+      "direction": "increase",
+      "input_variable": "employment_income",
+      "target_variable": null,
+      "period": "annual",
+      "active": {
+        "value": true,
+        "source": {
+          "reference": "Art. 1 commi 4-9 L. 30 dicembre 2024 n. 207.",
+          "url": "https://www.gazzettaufficiale.it/atto/vediMenuHTML?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229&tipoSerie=serie_generale&tipoVigenza=originario",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": "Il testo dei commi non è stato letto su Normattiva. Confermato da più fonti secondarie concordanti e dalla circolare Agenzia Entrate n. 4/E del 16 maggio 2025. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+        }
+      },
+      "eligibility": {
+        "variable": "total_income",
+        "up_to": {
+          "value": 20000,
+          "source": {
+            "reference": "Art. 1 commi 4-9 L. 30 dicembre 2024 n. 207.",
+            "url": "https://www.gazzettaufficiale.it/atto/vediMenuHTML?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229&tipoSerie=serie_generale&tipoVigenza=originario",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Il testo dei commi non è stato letto su Normattiva. Confermato da più fonti secondarie concordanti e dalla circolare Agenzia Entrate n. 4/E del 16 maggio 2025. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+          }
+        }
+      },
+      "entitlement_gate": null,
+      "bands": [
+        {
+          "up_to": 8500,
+          "constant": 0,
+          "rate_on_input": 0.071,
+          "rate_on_target": 0,
+          "linear_term": null,
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": false,
+          "source": {
+            "reference": "Art. 1 commi 4-9 L. 30 dicembre 2024 n. 207.",
+            "url": "https://www.gazzettaufficiale.it/atto/vediMenuHTML?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229&tipoSerie=serie_generale&tipoVigenza=originario",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Il testo dei commi non è stato letto su Normattiva. Confermato da più fonti secondarie concordanti e dalla circolare Agenzia Entrate n. 4/E del 16 maggio 2025. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+          }
+        },
+        {
+          "up_to": 15000,
+          "constant": 0,
+          "rate_on_input": 0.053,
+          "rate_on_target": 0,
+          "linear_term": null,
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": false,
+          "source": {
+            "reference": "Art. 1 commi 4-9 L. 30 dicembre 2024 n. 207.",
+            "url": "https://www.gazzettaufficiale.it/atto/vediMenuHTML?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229&tipoSerie=serie_generale&tipoVigenza=originario",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Il testo dei commi non è stato letto su Normattiva. Confermato da più fonti secondarie concordanti e dalla circolare Agenzia Entrate n. 4/E del 16 maggio 2025. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+          }
+        },
+        {
+          "up_to": null,
+          "constant": 0,
+          "rate_on_input": 0.048,
+          "rate_on_target": 0,
+          "linear_term": null,
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": false,
+          "source": {
+            "reference": "Art. 1 comma 4 lett. c) L. 30 dicembre 2024 n. 207: 4,8 per cento se il reddito di lavoro dipendente è superiore a 15.000 euro, senza limite superiore sulla banda.",
+            "url": "https://www.gazzettaufficiale.it/atto/vediMenuHTML?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229&tipoSerie=serie_generale&tipoVigenza=originario",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria letta",
+            "note": "La lettera c) non pone alcun tetto sulla banda. La soglia di 20.000 euro sta nell'alinea del comma 4 come condizione di spettanza sul reddito complessivo, ed è già dichiarata in eligibility. La verifica delle fonti primarie di Fase 0-ter ha sciolto la sovrapposizione fra le due soglie, che il rulebook teneva su un solo parametro. Testo letto su gazzettaufficiale.it, codice redazionale 24G00229."
+          }
+        }
+      ],
+      "note": "Somma erogata in busta che non concorre al reddito complessivo. Si aggiunge al netto e lascia intatta l'imposta, a differenza di una detrazione. Le bande guardano al reddito di lavoro dipendente, la condizione di accesso al reddito complessivo. L'ultima banda resta aperta perché il testo non pone un tetto sul reddito di lavoro dipendente: il limite dei 20.000 euro riguarda il solo reddito complessivo e vive in eligibility. La Fase 0 non indica alcun ragguaglio ai giorni per questa somma, e l'assenza non è confermata su testo primario."
+    },
+    "low_income_additional_tax_credit": {
+      "label": "Ulteriore detrazione per la riduzione del cuneo fiscale",
+      "chain_hook": "tax_credits",
+      "direction": "increase",
+      "input_variable": "total_income",
+      "target_variable": null,
+      "period": "annual",
+      "active": {
+        "value": true,
+        "source": {
+          "reference": "Art. 1 commi 4-9 L. 30 dicembre 2024 n. 207.",
+          "url": "https://www.gazzettaufficiale.it/atto/vediMenuHTML?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229&tipoSerie=serie_generale&tipoVigenza=originario",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": "Il testo dei commi non è stato letto su Normattiva. Confermato da più fonti secondarie concordanti e dalla circolare Agenzia Entrate n. 4/E del 16 maggio 2025. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+        }
+      },
+      "eligibility": null,
+      "entitlement_gate": null,
+      "bands": [
+        {
+          "up_to": 20000,
+          "constant": 0,
+          "rate_on_input": 0,
+          "rate_on_target": 0,
+          "linear_term": null,
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": true,
+          "source": {
+            "reference": "Art. 1 commi 4-9 L. 30 dicembre 2024 n. 207.",
+            "url": "https://www.gazzettaufficiale.it/atto/vediMenuHTML?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229&tipoSerie=serie_generale&tipoVigenza=originario",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Il testo dei commi non è stato letto su Normattiva. Confermato da più fonti secondarie concordanti e dalla circolare Agenzia Entrate n. 4/E del 16 maggio 2025. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+          }
+        },
+        {
+          "up_to": 32000,
+          "constant": 1000,
+          "rate_on_input": 0,
+          "rate_on_target": 0,
+          "linear_term": null,
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": true,
+          "source": {
+            "reference": "Art. 1 commi 4-9 L. 30 dicembre 2024 n. 207.",
+            "url": "https://www.gazzettaufficiale.it/atto/vediMenuHTML?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229&tipoSerie=serie_generale&tipoVigenza=originario",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Il testo dei commi non è stato letto su Normattiva. Confermato da più fonti secondarie concordanti e dalla circolare Agenzia Entrate n. 4/E del 16 maggio 2025. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+          }
+        },
+        {
+          "up_to": 40000,
+          "constant": 0,
+          "rate_on_input": 0,
+          "rate_on_target": 0,
+          "linear_term": {
+            "multiplier": 1000,
+            "anchor": 40000,
+            "divisor": 8000
+          },
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": true,
+          "source": {
+            "reference": "Art. 1 commi 4-9 L. 30 dicembre 2024 n. 207.",
+            "url": "https://www.gazzettaufficiale.it/atto/vediMenuHTML?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229&tipoSerie=serie_generale&tipoVigenza=originario",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Il testo dei commi non è stato letto su Normattiva. Confermato da più fonti secondarie concordanti e dalla circolare Agenzia Entrate n. 4/E del 16 maggio 2025. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+          }
+        },
+        {
+          "up_to": null,
+          "constant": 0,
+          "rate_on_input": 0,
+          "rate_on_target": 0,
+          "linear_term": null,
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": true,
+          "source": {
+            "reference": "Art. 1 commi 4-9 L. 30 dicembre 2024 n. 207.",
+            "url": "https://www.gazzettaufficiale.it/atto/vediMenuHTML?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229&tipoSerie=serie_generale&tipoVigenza=originario",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Il testo dei commi non è stato letto su Normattiva. Confermato da più fonti secondarie concordanti e dalla circolare Agenzia Entrate n. 4/E del 16 maggio 2025. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+          }
+        }
+      ],
+      "note": "Detrazione dall'imposta lorda, si somma alle altre detrazioni. Da non confondere con la somma non imponibile della fascia fino a 20.000 euro, che agisce in un punto diverso della catena."
+    },
+    "supplementary_treatment": {
+      "label": "Trattamento integrativo dei redditi di lavoro dipendente",
+      "chain_hook": "net_additions",
+      "direction": "increase",
+      "input_variable": "total_income",
+      "target_variable": null,
+      "period": "annual",
+      "active": {
+        "value": true,
+        "source": {
+          "reference": "Art. 1 D.L. 5 febbraio 2020 n. 3 conv. L. 2 aprile 2020 n. 21, come modificato dall'art. 1 comma 3 L. 30 dicembre 2021 n. 234 e dall'art. 1 comma 3 L. 30 dicembre 2024 n. 207, che inserisce a regime nel primo periodo la diminuzione di 75 euro rapportati al periodo di lavoro nell'anno della detrazione dell'art. 13 comma 1 TUIR.",
+          "url": "https://www.gazzettaufficiale.it/eli/id/2025/01/20/25A00110/sg",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": "Indirizzo costruito con lo schema URN di Normattiva a partire dalla citazione. La Fase 0 non ha raccolto un URL per questo atto e la pagina non è stata aperta. Il testo aggiornato non è stato letto in Fase 0; il contenuto è confermato da fonti secondarie concordanti. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+        }
+      },
+      "eligibility": null,
+      "entitlement_gate": {
+        "quantity": "gross_tax_on_employment_income",
+        "must_exceed": "employment_income_tax_credit",
+        "reduction": {
+          "value": 75,
+          "source": {
+            "reference": "Art. 1 comma 3 L. 30 dicembre 2024 n. 207, che inserisce nel primo periodo dell'art. 1 comma 1 D.L. 5 febbraio 2020 n. 3 conv. L. 2 aprile 2020 n. 21 le parole «diminuita dell'importo di 75 euro rapportato al periodo di lavoro nell'anno».",
+            "url": "https://www.gazzettaufficiale.it/eli/id/2025/01/20/25A00110/sg",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria letta",
+            "note": "Testo letto sulla Gazzetta Ufficiale, supplemento ordinario n. 2 alla Serie Generale n. 15 del 20 gennaio 2025, durante la verifica su fonti primarie. La modifica è testuale e permanente: dal 2025 la diminuzione vive dentro l'art. 1 comma 1 del D.L. 3/2020."
+          }
+        },
+        "reduction_prorated_by_days": true,
+        "applies_up_to": {
+          "value": 15000,
+          "source": {
+            "reference": "Art. 1 comma 1 primo periodo D.L. 5 febbraio 2020 n. 3 conv. L. 2 aprile 2020 n. 21, come modificato dall'art. 1 comma 3 L. 30 dicembre 2021 n. 234: la condizione di capienza accompagna il riconoscimento per reddito complessivo non superiore a 15.000 euro.",
+            "url": "https://www.gazzettaufficiale.it/eli/id/2025/01/20/25A00110/sg",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria letta",
+            "note": "Sopra i 15.000 euro il diritto poggia sul secondo periodo del comma 1, che pone una condizione diversa: la somma delle detrazioni elencate deve superare l'imposta lorda. Quella condizione sta già sulla banda, nel campo limited_to_credit_capacity. Il cancello vale perciò fino a questa soglia."
+          }
+        }
+      },
+      "bands": [
+        {
+          "up_to": 15000,
+          "constant": 1200,
+          "rate_on_input": 0,
+          "rate_on_target": 0,
+          "linear_term": null,
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": true,
+          "source": {
+            "reference": "Art. 1 D.L. 5 febbraio 2020 n. 3 conv. L. 2 aprile 2020 n. 21, come modificato dall'art. 1 comma 3 L. 30 dicembre 2021 n. 234 e dall'art. 1 comma 3 L. 30 dicembre 2024 n. 207, che inserisce a regime nel primo periodo la diminuzione di 75 euro rapportati al periodo di lavoro nell'anno della detrazione dell'art. 13 comma 1 TUIR.",
+            "url": "https://www.gazzettaufficiale.it/eli/id/2025/01/20/25A00110/sg",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Indirizzo costruito con lo schema URN di Normattiva a partire dalla citazione. La Fase 0 non ha raccolto un URL per questo atto e la pagina non è stata aperta. Il testo aggiornato non è stato letto in Fase 0; il contenuto è confermato da fonti secondarie concordanti. La verifica di capienza opera anche sotto i 15.000 euro: l'imposta lorda sui redditi di lavoro dipendente e assimilati deve superare la detrazione dell'art. 13 comma 1 TUIR diminuita di 75 euro rapportati al periodo di lavoro nell'anno. Quella capienza apre o chiude il diritto, senza ridurre l'importo. Il campo limited_to_credit_capacity taglia invece l'importo in proporzione, quindi resta falso qui. Il cancello sta in entitlement_gate, a livello di istituto. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+          }
+        },
+        {
+          "up_to": 28000,
+          "constant": 1200,
+          "rate_on_input": 0,
+          "rate_on_target": 0,
+          "linear_term": null,
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": {
+            "quantity": "employment_income_tax_credit",
+            "reference": "gross_tax"
+          },
+          "prorated_by_days": true,
+          "source": {
+            "reference": "Art. 1 D.L. 5 febbraio 2020 n. 3 conv. L. 2 aprile 2020 n. 21, come modificato dall'art. 1 comma 3 L. 30 dicembre 2021 n. 234 e dall'art. 1 comma 3 L. 30 dicembre 2024 n. 207, che inserisce a regime nel primo periodo la diminuzione di 75 euro rapportati al periodo di lavoro nell'anno della detrazione dell'art. 13 comma 1 TUIR.",
+            "url": "https://www.gazzettaufficiale.it/eli/id/2025/01/20/25A00110/sg",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Indirizzo costruito con lo schema URN di Normattiva a partire dalla citazione. La Fase 0 non ha raccolto un URL per questo atto e la pagina non è stata aperta. Il testo aggiornato non è stato letto in Fase 0; il contenuto è confermato da fonti secondarie concordanti. Dal 2024 la banda si ragguaglia ai giorni di durata del rapporto, per la convenzione conventions.supplementary_treatment_second_band_proration. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+          }
+        },
+        {
+          "up_to": null,
+          "constant": 0,
+          "rate_on_input": 0,
+          "rate_on_target": 0,
+          "linear_term": null,
+          "minimum": null,
+          "maximum": null,
+          "credit_capacity": null,
+          "prorated_by_days": false,
+          "source": {
+            "reference": "Art. 1 D.L. 5 febbraio 2020 n. 3 conv. L. 2 aprile 2020 n. 21, come modificato dall'art. 1 comma 3 L. 30 dicembre 2021 n. 234 e dall'art. 1 comma 3 L. 30 dicembre 2024 n. 207, che inserisce a regime nel primo periodo la diminuzione di 75 euro rapportati al periodo di lavoro nell'anno della detrazione dell'art. 13 comma 1 TUIR.",
+            "url": "https://www.gazzettaufficiale.it/eli/id/2025/01/20/25A00110/sg",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Indirizzo costruito con lo schema URN di Normattiva a partire dalla citazione. La Fase 0 non ha raccolto un URL per questo atto e la pagina non è stata aperta. Il testo aggiornato non è stato letto in Fase 0; il contenuto è confermato da fonti secondarie concordanti. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+          }
+        }
+      ],
+      "note": "Nella fascia da 15.000 a 28.000 euro spetta solo per la parte in cui le detrazioni elencate dalla norma eccedono l'imposta lorda, fino a un massimo di 1.200 euro. Sotto i 15.000 euro la norma pone una condizione di capienza di altra natura: il trattamento spetta se l'imposta lorda sui redditi di lavoro dipendente e assimilati supera la detrazione dell'art. 13 comma 1 TUIR diminuita di 75 euro rapportati al periodo di lavoro nell'anno. Quella capienza apre o chiude il diritto senza ridurre l'importo, e sta in entitlement_gate. Il motore valuta il cancello prima delle bande: chiuso, l'istituto vale zero; aperto, le bande si applicano come sono scritte. Nel caso base il cancello è aperto, e lo scarto si concentra sui rapporti molto brevi. Il correttivo dei 75 euro è entrato nel testo del D.L. 3/2020 con l'art. 1 comma 3 della L. 207/2024, e da qui vale a regime. Anche l'importo della seconda fascia si ragguaglia ai giorni di durata del rapporto, per la convenzione conventions.supplementary_treatment_second_band_proration."
+    }
+  },
+  "employer_contributions": {
+    "ivs_rate": {
+      "value": 0.2381,
+      "source": {
+        "reference": "Aliquote contributive INPS a carico del datore di lavoro per il settore privato non dirigenziale, art. 3-bis D.L. 384/1992 conv. L. 438/1992 e assestamenti successivi.",
+        "url": "https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2022/10/Circolare_13970/Allegati/13873_Circolare-numero-117-del-20-10-2022_Allegato-n-1.pdf",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria letta",
+        "note": "La Fase 0 non ha individuato una tabella INPS che isoli il dato per il commercio: il valore è riportato come standard generale del settore privato da più fonti professionali concordanti. Aliquota 33,00% (di cui 23,81% a carico datore) letta nell'Allegato n. 1 della circolare INPS n. 117 del 20 ottobre 2022."
+      }
+    },
+    "tfr_guarantee_fund_rate": {
+      "value": 0.002,
+      "source": {
+        "reference": "Art. 2 L. 29 maggio 1982 n. 297, Fondo di Garanzia per il trattamento di fine rapporto.",
+        "url": "https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2022/10/Circolare_13970/Allegati/13873_Circolare-numero-117-del-20-10-2022_Allegato-n-1.pdf",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria letta",
+        "note": "Aliquota 0,20% letta nell'Allegato n. 1 della circolare INPS n. 117 del 20 ottobre 2022."
+      }
+    },
+    "tfr_additional_contribution_rate": {
+      "value": 0.005,
+      "source": {
+        "reference": "Art. 3 ultimo comma L. 29 maggio 1982 n. 297, contributo aggiuntivo sulla retribuzione imponibile destinato al FPLD.",
+        "url": "https://miolegale.it/norme/tfr-legge-297-1982/",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria citata da secondarie concordanti",
+        "note": "Per le aziende che versano il TFR al Fondo di Tesoreria è oggetto di conguaglio e il costo netto tende a zero. Per le aziende sotto soglia resta un costo pieno."
+      }
+    },
+    "unemployment_naspi_rate": {
+      "value": 0.0131,
+      "source": {
+        "reference": "Art. 2 comma 25 L. 28 giugno 2012 n. 92, contributo di finanziamento della NASpI.",
+        "url": "https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2022/10/Circolare_13970/Allegati/13873_Circolare-numero-117-del-20-10-2022_Allegato-n-1.pdf",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria letta",
+        "note": "Aliquota 1,31% letta nell'Allegato n. 1 della circolare INPS n. 117 del 20 ottobre 2022."
+      }
+    },
+    "training_fund_rate": {
+      "value": 0.003,
+      "source": {
+        "reference": "Art. 25 L. 21 dicembre 1978 n. 845 come modificato dall'art. 118 L. 23 dicembre 2000 n. 388, contributo integrativo per la formazione.",
+        "url": "https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2022/10/Circolare_13970/Allegati/13873_Circolare-numero-117-del-20-10-2022_Allegato-n-1.pdf",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria letta",
+        "note": "Voce esposta su una riga distinta da quella del contributo ordinario NASpI dell'1,31 per cento nell'Allegato n. 1 della circolare INPS n. 117 del 20 ottobre 2022. Il datore può dirottarla a un fondo interprofessionale invece che a INPS, a parità di costo: cambia il destinatario del versamento e l'importo dovuto resta lo stesso. Aliquota 0,30% letta nell'Allegato n. 1 della circolare INPS n. 117 del 20 ottobre 2022, su riga distinta dal contributo ordinario NASpI."
+      }
+    },
+    "training_fund_is_additive": {
+      "value": true,
+      "source": {
+        "reference": "Art. 25 L. 21 dicembre 1978 n. 845 come modificato dall'art. 118 L. 23 dicembre 2000 n. 388; circolare INPS n. 117 del 20 ottobre 2022, Allegato n. 1, che elenca lo 0,30 per cento su una riga separata da quella del contributo ordinario NASpI dell'1,31 per cento.",
+        "url": "https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2022/10/Circolare_13970/Allegati/13873_Circolare-numero-117-del-20-10-2022_Allegato-n-1.pdf",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria letta",
+        "note": "Flag di modellazione: dice al motore di sommare la voce al totale datore. La verifica delle fonti primarie di Fase 0-ter ha ribaltato il valore precedente. L'Allegato n. 1 della circolare INPS espone lo 0,30 per cento come riga a sé, quindi il contributo si aggiunge all'1,31 per cento NASpI invece di starci dentro."
+      }
+    },
+    "family_allowance_cuaf_rate": {
+      "value": 0.0068,
+      "source": {
+        "reference": "Art. 120 comma 1 L. 23 dicembre 2000 n. 388, esonero di 0,80 punti sull'aliquota CUAF originaria dal 1 febbraio 2001.",
+        "url": "https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2022/10/Circolare_13970/Allegati/13873_Circolare-numero-117-del-20-10-2022_Allegato-n-1.pdf",
+        "url_origin": "phase_0",
+        "verification": "fonte primaria letta",
+        "note": "La CUAF ha un'aliquota intera e una ridotta. Quale delle due si applichi dipende dall'attività svolta e non dal solo settore commercio: la Fase 0 non ha determinato quale valga per il caso base. Il valore di 0,68% (CUAF intera) è letto nell'Allegato n. 1 della circolare INPS n. 117 del 20 ottobre 2022. Resta non determinato, per questo caso base, se all'azienda spetti la CUAF intera o quella ridotta."
+      }
+    },
+    "sickness_rate": {
+      "value": null,
+      "source": {
+        "reference": "Aliquote contributive INPS per l'indennità economica di malattia, settore commercio e terziario.",
+        "url": "https://www.inps.it/it/it/inps-comunica/diritti-e-obblighi-in-materia-di-sicurezza-sociale-nell-unione-e/per-le-imprese/aliquote-contributive.html",
+        "url_origin": "phase_0",
+        "verification": "non confermato",
+        "note": "La Fase 0 riporta solo un intervallo indicativo da fonti secondarie, dal 2,22 al 3,21 per cento, senza distinguere impiegati e operai anno per anno. Controllo aritmetico della Fase 0-ter: sommando le voci datore lette sulla circolare INPS 117/2022 (IVS 23,81 + NASpI 1,61 + CUAF 0,68 + Fondo Garanzia TFR 0,20 + malattia 2,44 + maternità 0,24) si ottiene 28,98, identico al totale \"quota azienda\" pubblicato da Kitech.it per il commercio. Il conto torna, ma una coincidenza aritmetica con una fonte di mercato non è una fonte primaria: lo stato di malattia e maternità resta invariato."
+      }
+    },
+    "maternity_rate": {
+      "value": null,
+      "source": {
+        "reference": "Aliquote contributive INPS per la maternità, settore commercio e terziario.",
+        "url": "https://www.inps.it/it/it/inps-comunica/diritti-e-obblighi-in-materia-di-sicurezza-sociale-nell-unione-e/per-le-imprese/aliquote-contributive.html",
+        "url_origin": "phase_0",
+        "verification": "non confermato",
+        "note": "La Fase 0 riporta solo un intervallo indicativo da fonti secondarie, dallo 0,24 allo 0,46 per cento. Controllo aritmetico della Fase 0-ter: sommando le voci datore lette sulla circolare INPS 117/2022 (IVS 23,81 + NASpI 1,61 + CUAF 0,68 + Fondo Garanzia TFR 0,20 + malattia 2,44 + maternità 0,24) si ottiene 28,98, identico al totale \"quota azienda\" pubblicato da Kitech.it per il commercio. Il conto torna, ma una coincidenza aritmetica con una fonte di mercato non è una fonte primaria: lo stato di malattia e maternità resta invariato."
+      }
+    },
+    "total_employer_rate": {
+      "value": 0.2958,
+      "source": {
+        "reference": "Aliquota datoriale aggregata per il profilo del caso base, somma delle voci dell'Allegato n. 1 alla circolare INPS n. 117 del 20 ottobre 2022: IVS 23,81, NASpI ordinario 1,31, contributo art. 25 L. 845/1978 0,30, CUAF intera 0,68, Fondo Garanzia TFR 0,20, malattia 2,44, maternità 0,24, quota datore CIGS 0,60 per cento.",
+        "url": "https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2022/10/Circolare_13970/Allegati/13873_Circolare-numero-117-del-20-10-2022_Allegato-n-1.pdf",
+        "url_origin": "phase_0",
+        "verification": "non confermato",
+        "note": "Default dichiarato, valido solo per il profilo di riferimento della verifica: azienda del commercio e terziario, CCNL Terziario Distribuzione e Servizi Confcommercio, con più di cinquanta dipendenti, CUAF intera, soggetta a CIGS e non aderente a fondi di solidarietà bilaterali, categoria impiegatizia per malattia e maternità. Fuori da questo profilo il numero non vale. Il caso base del rulebook dichiara un'azienda con più di quindici dipendenti: per la fascia da sedici a cinquanta la quota CIGS ordinaria non è stata determinata, quindi il default non si applica lì. Il totale sale al 30,08 per cento quando il contributo aggiuntivo TFR dello 0,50 per cento non è conguagliato, cioè per le aziende sotto la soglia del Fondo di Tesoreria. Lo stato resta non confermato perché l'aggregato eredita lo stato della voce più debole: malattia al 2,44 per cento e maternità allo 0,24 per cento sono confermate da fonti concordanti e non lette sull'atto, e restano nulle come parametri separati. Fuori dal totale stanno il premio INAIL, trattato a parte, e la quota a carico del lavoratore."
+      }
+    },
+    "ceiling_applies_to_components": {
+      "value": [
+        "ivs_rate"
+      ],
+      "source": {
+        "reference": "Art. 2 comma 18 L. 8 agosto 1995 n. 335: il massimale è definito come massimale annuo della base contributiva e pensionabile, quindi opera sulla sola contribuzione IVS al Fondo pensioni lavoratori dipendenti. Le contribuzioni minori a carico del datore (NASpI, contributo art. 25 L. 845/1978, CUAF, Fondo di Garanzia TFR, malattia, maternità, quota CIGS), il contributo aggiuntivo TFR dello 0,50% e il premio INAIL non hanno massimale e restano dovuti sull'intera retribuzione.",
+        "url": null,
+        "url_origin": "unavailable",
+        "verification": "non confermato",
+        "note": "Regola introdotta in Fase 7 per rimuovere un difetto del modulo costo azienda, che applicava il massimale all'intera aliquota datoriale aggregata e faceva crollare il moltiplicatore da 1,3048 a 1,1491 sopra la soglia. La ripartizione discende dalla definizione stessa di massimale come base pensionabile, ma il testo dell'art. 2 comma 18 non è stato letto e nessuna circolare INPS è stata aperta per confermare voce per voce quali contribuzioni minori ne restino fuori. Resta non confermato finché non c'è la lettura diretta."
+      }
+    },
+    "wage_guarantee": {
+      "size_bands": [
+        {
+          "employees_up_to": 5,
+          "instrument": "FIS",
+          "total_rate": 0.005,
+          "employer_share": 0.0033,
+          "employee_share": 0.0017,
+          "source": {
+            "reference": "D.Lgs. 148/2015 artt. 20, 23 e 29 come modificato dalla L. 234/2021; circolare INPS n. 5 del 20 gennaio 2025 sulle istruzioni operative FIS, CIGO e CIGS.",
+            "url": "https://www.confetra.com/circolari/ammortizzatori-sociali-fis-cigo-cigs-istruzioni-operative-circolare-inps-n-5-del-20-1-2025-c-24-2025/",
+            "url_origin": "phase_0",
+            "verification": "non confermato",
+            "note": "Le fonti secondarie concordano sulla struttura e sulla ripartizione due terzi al datore e un terzo al lavoratore, ma divergono sul valore in vigore in ciascuno dei tre anni dopo il periodo transitorio del 2022."
+          }
+        },
+        {
+          "employees_up_to": 15,
+          "instrument": "FIS",
+          "total_rate": 0.008,
+          "employer_share": 0.0053,
+          "employee_share": 0.0027,
+          "source": {
+            "reference": "D.Lgs. 148/2015 artt. 20, 23 e 29 come modificato dalla L. 234/2021; circolare INPS n. 5 del 20 gennaio 2025 sulle istruzioni operative FIS, CIGO e CIGS.",
+            "url": "https://www.confetra.com/circolari/ammortizzatori-sociali-fis-cigo-cigs-istruzioni-operative-circolare-inps-n-5-del-20-1-2025-c-24-2025/",
+            "url_origin": "phase_0",
+            "verification": "non confermato",
+            "note": "Le fonti secondarie concordano sulla struttura e sulla ripartizione due terzi al datore e un terzo al lavoratore, ma divergono sul valore in vigore in ciascuno dei tre anni dopo il periodo transitorio del 2022."
+          }
+        },
+        {
+          "employees_up_to": 50,
+          "instrument": "FIS+CIGS",
+          "total_rate": null,
+          "employer_share": null,
+          "employee_share": null,
+          "source": {
+            "reference": "D.Lgs. 148/2015 artt. 20, 23 e 29 come modificato dalla L. 234/2021; circolare INPS n. 5 del 20 gennaio 2025 sulle istruzioni operative FIS, CIGO e CIGS.",
+            "url": "https://www.confetra.com/circolari/ammortizzatori-sociali-fis-cigo-cigs-istruzioni-operative-circolare-inps-n-5-del-20-1-2025-c-24-2025/",
+            "url_origin": "phase_0",
+            "verification": "non confermato",
+            "note": "Le fonti secondarie concordano sulla struttura e sulla ripartizione due terzi al datore e un terzo al lavoratore, ma divergono sul valore in vigore in ciascuno dei tre anni dopo il periodo transitorio del 2022."
+          }
+        },
+        {
+          "employees_up_to": null,
+          "instrument": "CIGS",
+          "total_rate": 0.009,
+          "employer_share": 0.006,
+          "employee_share": 0.003,
+          "source": {
+            "reference": "Circolare INPS n. 117 del 20 ottobre 2022, Allegato n. 1 (aliquota CIGS ordinaria 0,90%, di cui 0,60% datore); applicabilità alle aziende con più di 15 dipendenti non aderenti a fondi di solidarietà bilaterale confermata dal testo della circolare INPS n. 5 del 20 gennaio 2025, art. 20 comma 3-bis D.Lgs. 148/2015.",
+            "url": "https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2022/10/Circolare_13970/Allegati/13873_Circolare-numero-117-del-20-10-2022_Allegato-n-1.pdf",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria letta",
+            "note": "Le altre fasce dimensionali (FIS fino a 5, FIS 6-15, FIS+CIGS 16-50) restano non confermate: la Fase 0-ter non ha trovato un'aliquota CIGS ordinaria separata e concordata per la fascia 16-50 dipendenti."
+          }
+        }
+      ]
+    },
+    "inail": {
+      "rate": {
+        "value": 0.004,
+        "source": {
+          "reference": "Voce di tariffa 0722, Gestione Tariffaria Terziario: tasso medio del 4 per mille fissato dal D.M. 27 febbraio 2019 e riportato dalla circolare INAIL n. 38 del 24 giugno 2025; parametri di oscillazione del triennio 2025-2027 nella delibera CdA INAIL n. 99 del 16 settembre 2024.",
+          "url": "https://www.fiscoetasse.com/files/20328/circolare-38-2025.pdf",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria letta",
+          "note": "Default dichiarato per il profilo impiegatizio del caso base, voce di tariffa 0722, attività d'ufficio e attività di call center e di sportelli informatizzati. È il tasso medio di tariffa, preso prima dell'oscillazione per andamento infortunistico e prima delle riduzioni per prevenzione del modello OT23. Il tasso applicato alla singola azienda arriva da INAIL entro il 31 dicembre con effetto dall'anno successivo, e può scostarsi in entrambe le direzioni. Un'azienda con personale di vendita o di magazzino ha una voce di tariffa diversa, con tasso medio diverso. Resta un parametro configurabile, mai una costante silenziosa. L'indirizzo punta a un portale professionale che ospita il PDF originale della circolare INAIL, perché inail.it non lo ha restituito in Fase 0-ter."
+        }
+      },
+      "annual_minimum_pay": {
+        "value": 20426.7,
+        "source": {
+          "reference": "Circolare INAIL n. 48/2025, retribuzione convenzionale annua minima ai fini del premio.",
+          "url": "https://www.inail.it/portale/assicurazione/it/Datore-di-Lavoro/Impresa-con-dipendenti-industria-artigianato-terziario-altre-attivita/tariffe-premi-impresa-con-dipendenti/oscillazione-del-tasso/oscillazione-per-andamento-infortunistico.html",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": "Valore ripreso da Confcommercio, che cita la circolare."
+        }
+      },
+      "annual_maximum_pay": {
+        "value": 37935.3,
+        "source": {
+          "reference": "Circolare INAIL n. 48/2025, retribuzione convenzionale annua massima ai fini del premio.",
+          "url": "https://www.inail.it/portale/assicurazione/it/Datore-di-Lavoro/Impresa-con-dipendenti-industria-artigianato-terziario-altre-attivita/tariffe-premi-impresa-con-dipendenti/oscillazione-del-tasso/oscillazione-per-andamento-infortunistico.html",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": "Valore ripreso da Confcommercio, che cita la circolare."
+        }
+      }
+    }
+  },
+  "tfr": {
+    "annual_accrual_divisor": {
+      "value": 13.5,
+      "source": {
+        "reference": "Art. 2120 codice civile, trattamento di fine rapporto: quota annua pari alla retribuzione utile divisa per 13,5.",
+        "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:regio.decreto:1942-03-16;262",
+        "url_origin": "constructed_urn",
+        "verification": "non confermato",
+        "note": "Indirizzo costruito con lo schema URN di Normattiva a partire dalla citazione. La Fase 0 non ha raccolto un URL per questo atto e la pagina non è stata aperta. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+      }
+    },
+    "revaluation_fixed_component": {
+      "value": 0.015,
+      "source": {
+        "reference": "Art. 2120 comma 4 codice civile, rivalutazione delle quote accantonate: 1,5 per cento fisso più il 75 per cento della variazione dell'indice ISTAT FOI.",
+        "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:regio.decreto:1942-03-16;262",
+        "url_origin": "constructed_urn",
+        "verification": "non confermato",
+        "note": "Indirizzo costruito con lo schema URN di Normattiva a partire dalla citazione. La Fase 0 non ha raccolto un URL per questo atto e la pagina non è stata aperta. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+      }
+    },
+    "revaluation_istat_share": {
+      "value": 0.75,
+      "source": {
+        "reference": "Art. 2120 comma 4 codice civile, rivalutazione delle quote accantonate: 1,5 per cento fisso più il 75 per cento della variazione dell'indice ISTAT FOI.",
+        "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:regio.decreto:1942-03-16;262",
+        "url_origin": "constructed_urn",
+        "verification": "non confermato",
+        "note": "Indirizzo costruito con lo schema URN di Normattiva a partire dalla citazione. La Fase 0 non ha raccolto un URL per questo atto e la pagina non è stata aperta. Stato corretto in Fase 7: la nota dichiarava di non aver letto l'atto mentre lo stato diceva il contrario."
+      }
+    },
+    "treasury_fund_employee_threshold": {
+      "value": 50,
+      "source": {
+        "reference": "Soglia storica del Fondo di Tesoreria INPS, richiamata dall'art. 1 L. 30 dicembre 2025 n. 199 nel fissare la nuova progressione a 60, 50 e 40 dipendenti.",
+        "url": "https://www.gazzettaufficiale.it/eli/id/2025/12/30/25G00212/SG",
+        "url_origin": "phase_0",
+        "verification": "non confermato",
+        "note": "La Fase 0 riporta la soglia di 50 dipendenti come dato storico senza indicare il comma che la fissa."
+      }
+    }
+  },
+  "benefit_levers": {
+    "fringe_benefit": {
+      "label": "Fringe benefit, beni ceduti e servizi prestati",
+      "active": {
+        "value": true,
+        "source": {
+          "reference": "Art. 51 comma 3 TUIR, D.P.R. 22 dicembre 1986 n. 917, soglia ordinaria di non concorrenza al reddito dei beni ceduti e servizi prestati.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": "Testo non riletto in Fase 0. Confermato da fonti concordanti."
+        }
+      },
+      "exemption_style": {
+        "value": "cliff",
+        "source": {
+          "reference": "Art. 51 comma 3 TUIR e circolare Agenzia Entrate n. 4/E del 16 maggio 2025: superata la soglia, l'intero importo concorre a formare reddito e non la sola eccedenza.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "period": {
+        "value": "annual",
+        "source": {
+          "reference": "Art. 51 comma 3 TUIR, D.P.R. 22 dicembre 1986 n. 917, soglia ordinaria di non concorrenza al reddito dei beni ceduti e servizi prestati.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": "Testo non riletto in Fase 0. Confermato da fonti concordanti."
+        }
+      },
+      "regime_in_force": {
+        "value": "derogation",
+        "source": {
+          "reference": "Art. 1 commi 390-391 L. 30 dicembre 2024 n. 207, deroga alla soglia dell'art. 51 comma 3 TUIR per il triennio 2025-2027; circolare Agenzia Entrate n. 4/E del 16 maggio 2025.",
+          "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "thresholds": {
+        "ordinary": {
+          "value": 258.23,
+          "source": {
+            "reference": "Art. 51 comma 3 TUIR, D.P.R. 22 dicembre 1986 n. 917, soglia ordinaria di non concorrenza al reddito dei beni ceduti e servizi prestati.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Testo non riletto in Fase 0. Confermato da fonti concordanti."
+          }
+        },
+        "derogation_without_children": {
+          "value": 1000,
+          "source": {
+            "reference": "Art. 1 commi 390-391 L. 30 dicembre 2024 n. 207, deroga alla soglia dell'art. 51 comma 3 TUIR per il triennio 2025-2027; circolare Agenzia Entrate n. 4/E del 16 maggio 2025.",
+            "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "derogation_with_children": {
+          "value": 2000,
+          "source": {
+            "reference": "Art. 1 commi 390-391 L. 30 dicembre 2024 n. 207, deroga alla soglia dell'art. 51 comma 3 TUIR per il triennio 2025-2027; circolare Agenzia Entrate n. 4/E del 16 maggio 2025.",
+            "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        }
+      },
+      "rates": {},
+      "conditions": {
+        "affects_tax_base": {
+          "value": true,
+          "source": {
+            "reference": "Art. 51 comma 3 TUIR, D.P.R. 22 dicembre 1986 n. 917, soglia ordinaria di non concorrenza al reddito dei beni ceduti e servizi prestati.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Testo non riletto in Fase 0. Confermato da fonti concordanti."
+          }
+        },
+        "affects_contribution_base": {
+          "value": true,
+          "source": {
+            "reference": "Art. 51 comma 3 TUIR, D.P.R. 22 dicembre 1986 n. 917, soglia ordinaria di non concorrenza al reddito dei beni ceduti e servizi prestati.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Testo non riletto in Fase 0. Confermato da fonti concordanti."
+          }
+        }
+      },
+      "note": "Dal 2025 la deroga include il rimborso di utenze domestiche, affitto e interessi sul mutuo della prima casa."
+    },
+    "company_welfare": {
+      "label": "Welfare aziendale, opere e servizi",
+      "active": {
+        "value": true,
+        "source": {
+          "reference": "Art. 51 comma 2 lett. f), f-bis), f-ter) e f-quater) TUIR, D.P.R. 22 dicembre 1986 n. 917.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": "Plafond distinto e cumulabile con quello dei fringe benefit del comma 3."
+        }
+      },
+      "exemption_style": {
+        "value": "full_exclusion",
+        "source": {
+          "reference": "Art. 51 comma 2 lett. f), f-bis), f-ter) e f-quater) TUIR: esclusione dal reddito senza tetto quantitativo.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "period": {
+        "value": "annual",
+        "source": {
+          "reference": "Art. 51 comma 2 TUIR, riferimento al periodo d'imposta.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "regime_in_force": null,
+      "thresholds": {},
+      "rates": {},
+      "conditions": {
+        "affects_tax_base": {
+          "value": false,
+          "source": {
+            "reference": "Art. 51 comma 2 lett. f) e seguenti TUIR: le somme non concorrono a formare reddito di lavoro dipendente.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "affects_contribution_base": {
+          "value": false,
+          "source": {
+            "reference": "Art. 51 comma 2 lett. f) e seguenti TUIR: l'imponibile contributivo segue quello fiscale.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        }
+      },
+      "note": null
+    },
+    "meal_vouchers": {
+      "label": "Buoni pasto",
+      "active": {
+        "value": true,
+        "source": {
+          "reference": "Art. 51 comma 2 lett. c) TUIR, D.P.R. 22 dicembre 1986 n. 917; D.M. 19 novembre 2000 n. 122 e modifiche successive.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": "Testo non riletto in Fase 0. Confermato da fonti concordanti."
+        }
+      },
+      "exemption_style": {
+        "value": "franchise",
+        "source": {
+          "reference": "Art. 51 comma 2 lett. c) TUIR: concorre a reddito la sola quota giornaliera eccedente il limite.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "period": {
+        "value": "daily",
+        "source": {
+          "reference": "Art. 51 comma 2 lett. c) TUIR, D.P.R. 22 dicembre 1986 n. 917; D.M. 19 novembre 2000 n. 122 e modifiche successive.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": "Testo non riletto in Fase 0. Confermato da fonti concordanti."
+        }
+      },
+      "regime_in_force": null,
+      "thresholds": {
+        "paper_daily": {
+          "value": 4,
+          "source": {
+            "reference": "Art. 51 comma 2 lett. c) TUIR, D.P.R. 22 dicembre 1986 n. 917; D.M. 19 novembre 2000 n. 122 e modifiche successive.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Testo non riletto in Fase 0. Confermato da fonti concordanti."
+          }
+        },
+        "electronic_daily": {
+          "value": 8,
+          "source": {
+            "reference": "Art. 51 comma 2 lett. c) TUIR, D.P.R. 22 dicembre 1986 n. 917; D.M. 19 novembre 2000 n. 122 e modifiche successive.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Testo non riletto in Fase 0. Confermato da fonti concordanti."
+          }
+        }
+      },
+      "rates": {},
+      "conditions": {
+        "affects_tax_base": {
+          "value": true,
+          "source": {
+            "reference": "Art. 51 comma 2 lett. c) TUIR, D.P.R. 22 dicembre 1986 n. 917; D.M. 19 novembre 2000 n. 122 e modifiche successive.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Testo non riletto in Fase 0. Confermato da fonti concordanti."
+          }
+        },
+        "affects_contribution_base": {
+          "value": true,
+          "source": {
+            "reference": "Art. 51 comma 2 lett. c) TUIR, D.P.R. 22 dicembre 1986 n. 917; D.M. 19 novembre 2000 n. 122 e modifiche successive.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Testo non riletto in Fase 0. Confermato da fonti concordanti."
+          }
+        }
+      },
+      "note": "Il rialzo del 2026 riguarda i soli buoni elettronici. I cartacei restano a 4 euro."
+    },
+    "productivity_bonus": {
+      "label": "Premio di risultato con imposta sostitutiva",
+      "active": {
+        "value": true,
+        "source": {
+          "reference": "Art. 1 comma 385 L. 30 dicembre 2024 n. 207, che proroga al triennio 2025-2027 l'aliquota sostitutiva del 5 per cento sui premi di risultato di cui all'art. 1 commi 182-190 L. 208/2015.",
+          "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "exemption_style": {
+        "value": "substitute_tax",
+        "source": {
+          "reference": "Art. 1 comma 182 L. 28 dicembre 2015 n. 208: imposta sostitutiva dell'IRPEF e delle addizionali sulla quota entro il limite.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2015-12-28;208",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "period": {
+        "value": "annual",
+        "source": {
+          "reference": "Art. 1 comma 385 L. 30 dicembre 2024 n. 207, che proroga al triennio 2025-2027 l'aliquota sostitutiva del 5 per cento sui premi di risultato di cui all'art. 1 commi 182-190 L. 208/2015.",
+          "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "regime_in_force": null,
+      "thresholds": {
+        "standard_cap": {
+          "value": 3000,
+          "source": {
+            "reference": "Art. 1 comma 385 L. 30 dicembre 2024 n. 207, che proroga al triennio 2025-2027 l'aliquota sostitutiva del 5 per cento sui premi di risultato di cui all'art. 1 commi 182-190 L. 208/2015.",
+            "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "joint_involvement_cap": {
+          "value": 4000,
+          "source": {
+            "reference": "Art. 1 comma 385 L. 30 dicembre 2024 n. 207, che proroga al triennio 2025-2027 l'aliquota sostitutiva del 5 per cento sui premi di risultato di cui all'art. 1 commi 182-190 L. 208/2015.",
+            "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "previous_year_income_cap": {
+          "value": 80000,
+          "source": {
+            "reference": "Art. 1 comma 385 L. 30 dicembre 2024 n. 207, che proroga al triennio 2025-2027 l'aliquota sostitutiva del 5 per cento sui premi di risultato di cui all'art. 1 commi 182-190 L. 208/2015.",
+            "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        }
+      },
+      "rates": {
+        "substitute_tax": {
+          "value": 0.05,
+          "source": {
+            "reference": "Art. 1 comma 385 L. 30 dicembre 2024 n. 207, che proroga al triennio 2025-2027 l'aliquota sostitutiva del 5 per cento sui premi di risultato di cui all'art. 1 commi 182-190 L. 208/2015.",
+            "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        }
+      },
+      "conditions": {
+        "affects_tax_base": {
+          "value": false,
+          "source": {
+            "reference": "Art. 1 comma 182 L. 28 dicembre 2015 n. 208: la quota agevolata esce dalla tassazione ordinaria e sconta la sola imposta sostitutiva.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2015-12-28;208",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "affects_contribution_base": {
+          "value": true,
+          "source": {
+            "reference": "Art. 1 commi 182-190 L. 28 dicembre 2015 n. 208: la detassazione riguarda l'IRPEF e non i contributi, dovuti sull'intera quota in denaro.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2015-12-28;208",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        }
+      },
+      "note": "Il tetto di reddito guarda al reddito di lavoro dipendente dell'anno precedente, non a quello dell'anno di erogazione. Presuppone un contratto di secondo livello depositato."
+    },
+    "supplementary_pension": {
+      "label": "Previdenza complementare",
+      "active": {
+        "value": true,
+        "source": {
+          "reference": "Art. 8 comma 4 D.Lgs. 5 dicembre 2005 n. 252 e art. 51 comma 2 lett. h) TUIR, deducibilità dei contributi.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2005-12-05;252",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "exemption_style": {
+        "value": "deduction",
+        "source": {
+          "reference": "Art. 8 comma 4 D.Lgs. 5 dicembre 2005 n. 252: deduzione dal reddito complessivo entro il limite, imponibilita della sola eccedenza.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2005-12-05;252",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "period": {
+        "value": "annual",
+        "source": {
+          "reference": "Art. 8 comma 4 D.Lgs. 5 dicembre 2005 n. 252, limite riferito al periodo d'imposta.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2005-12-05;252",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "regime_in_force": null,
+      "thresholds": {
+        "deduction_cap": {
+          "value": 5164.57,
+          "source": {
+            "reference": "Art. 8 comma 4 D.Lgs. 5 dicembre 2005 n. 252, limite unico che comprende il contributo del lavoratore e quello del datore.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2005-12-05;252",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        }
+      },
+      "rates": {
+        "employer_solidarity_contribution": {
+          "value": 0.1,
+          "source": {
+            "reference": "Art. 9-bis D.L. 103/1991, contributo di solidarietà a carico del datore sui versamenti a previdenza complementare.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2005-12-05;252",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "La Fase 0 non ha raccolto un URL dedicato per il D.L. 103/1991: l'indirizzo rimanda al testo unico della previdenza complementare che disciplina la materia."
+          }
+        }
+      },
+      "conditions": {
+        "affects_tax_base": {
+          "value": true,
+          "source": {
+            "reference": "Art. 8 comma 4 D.Lgs. 5 dicembre 2005 n. 252: la sola eccedenza rispetto al plafond concorre a formare reddito.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2005-12-05;252",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "affects_contribution_base": {
+          "value": false,
+          "source": {
+            "reference": "Art. 51 comma 2 lett. h) TUIR: il contributo datoriale non è soggetto alla contribuzione INPS ordinaria.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2005-12-05;252",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        }
+      },
+      "note": "Il plafond somma contributo del lavoratore e contributo del datore. Un contributo datoriale generoso può saturarlo da solo."
+    },
+    "business_travel": {
+      "label": "Trasferte fuori dal Comune",
+      "active": {
+        "value": true,
+        "source": {
+          "reference": "Art. 51 comma 5 TUIR, D.P.R. 22 dicembre 1986 n. 917, indennità di trasferta e rimborsi.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "exemption_style": {
+        "value": "franchise",
+        "source": {
+          "reference": "Art. 51 comma 5 TUIR: concorre a reddito la sola eccedenza rispetto ai limiti giornalieri.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "period": {
+        "value": "daily",
+        "source": {
+          "reference": "Art. 51 comma 5 TUIR, limiti riferiti alla singola giornata di trasferta.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "regime_in_force": null,
+      "thresholds": {
+        "daily_allowance_italy": {
+          "value": 46.48,
+          "source": {
+            "reference": "Art. 51 comma 5 TUIR, indennità forfettaria giornaliera per trasferte in Italia.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "daily_allowance_abroad": {
+          "value": 77.47,
+          "source": {
+            "reference": "Art. 51 comma 5 TUIR, indennità forfettaria giornaliera per trasferte all'estero.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        }
+      },
+      "rates": {
+        "mixed_reimbursement_factor": {
+          "value": null,
+          "source": {
+            "reference": "Art. 51 comma 5 TUIR, riduzione dell'indennità in caso di rimborso misto con vitto o alloggio a piè di lista.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "non confermato",
+            "note": "La Fase 0 riporta una riduzione a due terzi o a un terzo senza stabilire quale si applichi in ciascun caso."
+          }
+        }
+      },
+      "conditions": {
+        "affects_tax_base": {
+          "value": true,
+          "source": {
+            "reference": "Art. 51 comma 5 TUIR: l'eccedenza rispetto ai limiti concorre a formare reddito.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "affects_contribution_base": {
+          "value": true,
+          "source": {
+            "reference": "Art. 51 comma 5 TUIR: l'imponibile contributivo segue quello fiscale.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "traceable_payment_required": {
+          "value": true,
+          "source": {
+            "reference": "Art. 51 comma 5 TUIR come modificato dalla L. 30 dicembre 2024 n. 207: l'esenzione su vitto, alloggio, viaggio e trasporto è condizionata al pagamento con mezzi tracciabili.",
+            "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Il pagamento in contanti fa perdere l'esenzione anche a fronte di spesa regolarmente documentata."
+          }
+        }
+      },
+      "note": null
+    },
+    "company_car": {
+      "label": "Auto aziendale in uso promiscuo",
+      "active": {
+        "value": true,
+        "source": {
+          "reference": "Art. 1 comma 48 L. 30 dicembre 2024 n. 207, che sostituisce l'art. 51 comma 4 lett. a) TUIR per i contratti stipulati dal 1 gennaio 2025; circolare Agenzia Entrate n. 10/E del 3 luglio 2025.",
+          "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "exemption_style": {
+        "value": "flat_rate_valuation",
+        "source": {
+          "reference": "Art. 51 comma 4 lett. a) TUIR: il fringe benefit si determina in percentuale su una percorrenza convenzionale e sul costo chilometrico ACI.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "period": {
+        "value": "annual",
+        "source": {
+          "reference": "Art. 51 comma 4 lett. a) TUIR, valore riferito al periodo d'imposta.",
+          "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "regime_in_force": {
+        "value": "fuel_type_percentages",
+        "source": {
+          "reference": "Art. 1 comma 48 L. 30 dicembre 2024 n. 207, che sostituisce l'art. 51 comma 4 lett. a) TUIR per i contratti stipulati dal 1 gennaio 2025; circolare Agenzia Entrate n. 10/E del 3 luglio 2025.",
+          "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "thresholds": {
+        "conventional_annual_km": {
+          "value": 15000,
+          "source": {
+            "reference": "Art. 51 comma 4 lett. a) TUIR, percorrenza convenzionale annua di 15.000 chilometri.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        }
+      },
+      "rates": {
+        "battery_electric": {
+          "value": 0.1,
+          "source": {
+            "reference": "Art. 1 comma 48 L. 30 dicembre 2024 n. 207, che sostituisce l'art. 51 comma 4 lett. a) TUIR per i contratti stipulati dal 1 gennaio 2025; circolare Agenzia Entrate n. 10/E del 3 luglio 2025.",
+            "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "plug_in_hybrid": {
+          "value": 0.2,
+          "source": {
+            "reference": "Art. 1 comma 48 L. 30 dicembre 2024 n. 207, che sostituisce l'art. 51 comma 4 lett. a) TUIR per i contratti stipulati dal 1 gennaio 2025; circolare Agenzia Entrate n. 10/E del 3 luglio 2025.",
+            "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "other_fuel": {
+          "value": 0.5,
+          "source": {
+            "reference": "Art. 1 comma 48 L. 30 dicembre 2024 n. 207, che sostituisce l'art. 51 comma 4 lett. a) TUIR per i contratti stipulati dal 1 gennaio 2025; circolare Agenzia Entrate n. 10/E del 3 luglio 2025.",
+            "url": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=2024-12-31&atto.codiceRedazionale=24G00229",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        }
+      },
+      "conditions": {
+        "affects_tax_base": {
+          "value": true,
+          "source": {
+            "reference": "Art. 51 comma 4 lett. a) TUIR: il valore determinato concorre a formare reddito di lavoro dipendente.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "affects_contribution_base": {
+          "value": true,
+          "source": {
+            "reference": "Art. 51 comma 4 lett. a) TUIR: l'imponibile contributivo segue quello fiscale.",
+            "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "applies_to_contracts_from_2025": {
+          "value": true,
+          "source": {
+            "reference": "Art. 1 comma 48 L. 30 dicembre 2024 n. 207: le percentuali per alimentazione valgono per i contratti stipulati dal 1 gennaio 2025; circolare Agenzia Entrate n. 10/E del 3 luglio 2025 per il regime transitorio.",
+            "url": "https://www.agenziaentrate.gov.it/portale/documents/d/guest/041_com-st-fringe-benefit-auto-aziendali-03-07-2025",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": "Per i veicoli ordinati entro il 2024 e consegnati dopo il 30 giugno 2025 vale il criterio del valore normale, non la percentuale forfettaria."
+          }
+        }
+      },
+      "note": "Il calcolo dipende da tre date diverse: stipula del contratto, immatricolazione e consegna al dipendente."
+    },
+    "relocation_rent_bonus": {
+      "label": "Rimborso spese di locazione per lavoratori trasferiti",
+      "active": {
+        "value": true,
+        "source": {
+          "reference": "D.L. 60/2024, decreto coesione, esteso dalla L. 30 dicembre 2024 n. 207: rimborso esente per i lavoratori assunti a tempo indeterminato nel 2025 con trasferimento di residenza oltre 100 chilometri.",
+          "url": "https://www.lavoro.gov.it/priorita/pagine/il-decreto-coesione-e-legge",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": "Requisito di reddito dell'anno precedente non superiore a 35.000 euro. Durata due anni dall'assunzione."
+        }
+      },
+      "exemption_style": {
+        "value": "franchise",
+        "source": {
+          "reference": "D.L. 60/2024, decreto coesione: esenzione IRPEF entro il limite annuo, alternativa alla detrazione ordinaria per canoni di locazione.",
+          "url": "https://www.lavoro.gov.it/priorita/pagine/il-decreto-coesione-e-legge",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "period": {
+        "value": "annual",
+        "source": {
+          "reference": "D.L. 60/2024, decreto coesione: limite riferito all'anno.",
+          "url": "https://www.lavoro.gov.it/priorita/pagine/il-decreto-coesione-e-legge",
+          "url_origin": "phase_0",
+          "verification": "fonte primaria citata da secondarie concordanti",
+          "note": null
+        }
+      },
+      "regime_in_force": null,
+      "thresholds": {
+        "annual_cap": {
+          "value": 5000,
+          "source": {
+            "reference": "D.L. 60/2024, decreto coesione, esteso dalla L. 30 dicembre 2024 n. 207: limite annuo di 5.000 euro di rimborso.",
+            "url": "https://www.lavoro.gov.it/priorita/pagine/il-decreto-coesione-e-legge",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        }
+      },
+      "rates": {},
+      "conditions": {
+        "affects_tax_base": {
+          "value": true,
+          "source": {
+            "reference": "D.L. 60/2024, decreto coesione: il rimborso è esente da IRPEF entro il limite.",
+            "url": "https://www.lavoro.gov.it/priorita/pagine/il-decreto-coesione-e-legge",
+            "url_origin": "phase_0",
+            "verification": "fonte primaria citata da secondarie concordanti",
+            "note": null
+          }
+        },
+        "affects_contribution_base": {
+          "value": null,
+          "source": {
+            "reference": "D.L. 60/2024, decreto coesione: trattamento contributivo del rimborso.",
+            "url": "https://www.lavoro.gov.it/priorita/pagine/il-decreto-coesione-e-legge",
+            "url_origin": "phase_0",
+            "verification": "non confermato",
+            "note": "Le fonti consultate in Fase 0 non specificano il trattamento ai fini contributivi."
+          }
+        }
+      },
+      "note": "Fuori dal caso base, che assume un dipendente già in forza. Presente nel rulebook per non tacere una leva rilevata dalla Fase 0."
+    }
+  }
+}
