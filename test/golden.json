@@ -1,0 +1,2597 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Casi golden per il motore fiscale CUNEO. Ogni valore atteso è stato ricavato a mano dal rulebook e dalle fonti di ricerca, passo per passo lungo la catena dichiarata in chain, prima che il motore esistesse. Nessun valore proviene da un'esecuzione di codice del motore.",
+  "case_profile_reference": "Lavoratore dipendente privato, tempo indeterminato, full time, CCNL Terziario Distribuzione e Servizi Confcommercio, residente a Milano, iscritto INPS dopo il 31 dicembre 1995, nessun familiare a carico, azienda con più di quindici dipendenti sede Milano. Reddito complessivo coincide con l'imponibile fiscale e con il reddito di lavoro dipendente: nessun altro reddito, nessun onere deducibile. Rapporto che dura l'intero anno (ragguaglio ai giorni = 1). Nessun fringe benefit.",
+  "conventions_applied": {
+    "rounding": "L'arrotondamento segue conventions.rounding_applies_at = chain_hook: si arrotonda l'importo cumulato a ciascuno dei sei punti di chain (employee_contributions, taxable_income, gross_tax, tax_credits, local_surtaxes, net_additions), non ogni singolo istituto. Passo 0,01 euro, pareggio a metà centesimo verso l'alto (round_half_up), come da conventions.rounding_step e conventions.rounding_tie_break.",
+    "source_value_precision": "I parametri del rulebook con più di due decimali (ad esempio il massimale contributivo 2025, 120.606,90) entrano nel calcolo con la cifra esatta della fonte. L'arrotondamento al centesimo si applica solo ai risultati della catena, mai ai parametri letti dal rulebook, come da conventions.source_value_precision.",
+    "contribution_relief_annualization": "Per l'esonero contributivo 2024 la soglia mensile di riferimento è sempre RAL annua divisa per 13, indipendentemente dal numero di mensilità scelto per la busta paga (conventions.monthly_installments_default vale 14 nel case_profile). L'importo annuo della riduzione si calcola su 12 mesi ordinari, con tredicesima e quattordicesima escluse, come da conventions.contribution_relief_annualization. Dove la scelta del divisore (13 contro 14) cambia la fascia applicabile, il caso lo segnala esplicitamente in nota: sono i casi 2024_ral_25000_esonero_soglia1_tension e 2024_ral_35100_esonero_soglia2_tension.",
+    "monthly_installments": "Il netto mensile riportato in ogni caso è la media su 14 mensilità (conventions.monthly_installments_default), coerente con il CCNL Terziario Distribuzione e Servizi Confcommercio del case_profile. È un valore derivato dal netto annuo diviso 14, non un ulteriore passaggio della catena fiscale.",
+    "total_income_equivalence": "Per il case_profile dichiarato (nessun altro reddito, nessun onere deducibile), reddito complessivo (total_income), imponibile fiscale (taxable_income) e reddito di lavoro dipendente (employment_income) coincidono numericamente. Le bande e le soglie che nel rulebook usano input_variable diversi (total_income per le detrazioni, employment_income per la somma non imponibile) leggono quindi lo stesso numero in questi casi golden. Fuori da questo case_profile le tre grandezze possono divergere."
+  },
+  "tolerance": {
+    "default_eur": 0.01,
+    "note": "Tolleranza generale di un centesimo di euro su ogni valore atteso della catena, coerente con il passo di conventions.rounding_step. Un singolo caso dichiara una tolleranza diversa quando il valore atteso nasce da un arrotondamento a metà centesimo esatto, per cui due convenzioni legittime di pareggio (verso l'alto o verso il basso) producono un centesimo di differenza."
+  },
+  "coverage_summary": {
+    "2024": 5,
+    "2025": 22,
+    "2026": 12,
+    "total": 39
+  },
+  "cases": [
+    {
+      "id": "2024_ral_20000_esonero_band1",
+      "tax_year": 2024,
+      "label": "RAL 20.000, esonero contributivo 2024 in prima fascia (7%)",
+      "inputs": {
+        "annual_gross_pay_RAL": 20000,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 1719.24,
+          "contribution_base_used": 20000
+        },
+        "taxable_income": 18280.76,
+        "gross_tax": 4204.57,
+        "tax_credits": {
+          "employment_income_tax_credit": 2799.68,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 2799.68
+        },
+        "net_irpef_due": 1404.89,
+        "local_surtaxes": {
+          "regional_lombardia": 236.34,
+          "municipal_milano": 0,
+          "total": 236.34
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 16639.53,
+        "net_monthly_average_14_installments": 1188.54
+      },
+      "derivation": [
+        "Base contributiva = min(RAL, massimale) = min(20000, 119650) = 20000.",
+        "Contributo IVS lordo = 20000 × 9,19% = 1838,00. Nessuna quota oltre la prima fascia pensionabile (55.008), quindi nessuna aliquota aggiuntiva.",
+        "Esonero: monthly_taxable_pay = RAL / 13 = 20000 / 13 = 1538,46. È ≤ 1923, quindi si applica la banda al 7% su employee_ordinary_contribution mensile.",
+        "Contributo IVS mensile di riferimento = 1538,46 × 9,19% = 141,38. Riduzione mensile = 141,38 × 7% = 9,90. Riduzione annua = 9,90 × 12 mesi ordinari (tredicesima e quattordicesima escluse per conventions.contribution_relief_annualization) = 118,76.",
+        "Contributi trattenuti (employee_contributions) = 1838,00 − 118,76 = 1719,24.",
+        "Imponibile fiscale = 20000 − 1719,24 = 18280,76.",
+        "IRPEF lorda = 18280,76 × 23% = 4204,57 (interamente nel primo scaglione, sotto 28.000).",
+        "Detrazione lavoro dipendente: imponibile 18280,76 è nella banda 15.000-25.000, formula 1910 + 1190 × (28000 − 18280,76) / 13000 = 1910 + 889,68 = 2799,68.",
+        "Imposta netta = 4204,57 − 2799,68 = 1404,89.",
+        "Addizionale regionale Lombardia (progressiva): 15000×1,23% + (18280,76−15000)×1,58% = 184,50 + 51,84 = 236,34.",
+        "Addizionale comunale Milano: imponibile 18280,76 ≤ 23.000, esente. Importo 0.",
+        "Trattamento integrativo: total_income 18280,76 è nella fascia 15.000-28.000. Capienza = max(0, detrazione 2799,68 − imposta lorda 4204,57) = 0 (l'imposta lorda supera la detrazione). Importo min(1200, 0) = 0.",
+        "Somma non imponibile cuneo: istituto spento nel 2024 (attivo solo dal 2025). Importo 0.",
+        "Netto annuo = 20000 − 1719,24 − 1404,89 − 236,34 + 0 = 16639,53. Netto mensile medio su 14 mensilità = 16639,53 / 14 = 1188,54."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2024 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2024 (1%) e first_pension_bracket_annual (55.008), art. 3-ter D.L. 384/1992, circolare INPS n. 21/2024, fonte primaria citata da secondarie concordanti",
+        "institutes.employee_contribution_relief 2024, bande 7%/6%/0% su employee_ordinary_contribution, art. 1 comma 15 L. 213/2023, fonte primaria citata da secondarie concordanti",
+        "conventions.contribution_relief_annualization, monthly_threshold_installment_basis=13, excluded_installments=[tredicesima,quattordicesima], circolare INPS n. 11/2024",
+        "income_tax.brackets 2024 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 1 D.Lgs. 216/2023, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2024, con entitlement_gate (correttivo 75 euro specifico 2024), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 D.Lgs. 216/2023, fonte primaria letta",
+        "conventions.rounding_step (0,01), rounding_applies_at (chain_hook), rounding_tie_break (round_half_up), decisione di prodotto CUNEO, non confermato"
+      ],
+      "verifies": "Caso base della fascia 7% dell'esonero contributivo 2024, primo scaglione IRPEF, e confronto diretto con lo stesso RAL nel 2025 e nel 2026 per isolare l'effetto del cambio di istituto sul sostegno ai redditi bassi (esonero contributivo nel 2024, somma non imponibile e ulteriore detrazione dal 2025).",
+      "tolerance_eur": 0.01,
+      "note": "Nel 2024 il trattamento integrativo in questa fascia risulta strutturalmente nullo per un lavoratore senza altri oneri o carichi: l'imposta lorda supera sempre la detrazione lavoro dipendente nell'intervallo 15.000-28.000 di questo case_profile, quindi limited_to_credit_capacity azzera l'importo. Non è un errore del rulebook: è una conseguenza del profilo senza familiari a carico."
+    },
+    {
+      "id": "2024_ral_25000_esonero_soglia1_tension",
+      "tax_year": 2024,
+      "label": "RAL 25.000, esonero contributivo: tensione sulla base di annualizzazione a 13 mensilità",
+      "inputs": {
+        "annual_gross_pay_RAL": 25000,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 2170.25,
+          "contribution_base_used": 25000
+        },
+        "taxable_income": 22829.75,
+        "gross_tax": 5250.84,
+        "tax_credits": {
+          "employment_income_tax_credit": 2383.28,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 2383.28
+        },
+        "net_irpef_due": 2867.56,
+        "local_surtaxes": {
+          "regional_lombardia": 308.21,
+          "municipal_milano": 0,
+          "total": 308.21
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 19653.98,
+        "net_monthly_average_14_installments": 1403.86
+      },
+      "derivation": [
+        "monthly_taxable_pay (convenzione fissa a 13 mensilità) = 25000 / 13 = 1923,08. È appena sopra la soglia di 1923, quindi si applica la banda al 6% (non più il 7%).",
+        "Se la fascia venisse invece letta su 14 mensilità, come il case_profile del CCNL Terziario suggerisce per la busta paga corrente, si avrebbe 25000 / 14 = 1785,71, sotto 1923: la banda sarebbe il 7%, non il 6%.",
+        "La scelta della fascia cambia con il divisore: 6% con la base a 13 mensilità imposta da conventions.contribution_relief_annualization, 7% con una lettura a 14 mensilità. Questo caso segnala esplicitamente la tensione, come richiesto dalla nota della convenzione stessa.",
+        "Il valore atteso qui applica la convenzione così come scritta nel rulebook: base fissa a 13 mensilità, indipendente da monthly_installments_default. Banda 6%.",
+        "Contributo IVS lordo = 25000 × 9,19% = 2297,50.",
+        "Contributo IVS mensile di riferimento = 1923,08 × 9,19% = 176,73. Riduzione mensile = 176,73 × 6% = 10,60. Riduzione annua = 10,60 × 12 = 127,25 (arrotondamenti intermedi come da conventions.rounding_step).",
+        "Contributi trattenuti = 2297,50 − 127,25 = 2170,25 (arrotondato a 2 decimali).",
+        "Imponibile fiscale = 25000 − 2170,25 = 22829,75.",
+        "IRPEF lorda = 22829,75 × 23% = 5250,84.",
+        "Detrazione lavoro dipendente: imponibile nella banda 15.000-25.000, 1910 + 1190 × (28000 − 22829,75) / 13000 = 1910 + 473,28 = 2383,28.",
+        "Imposta netta = 5250,84 − 2383,28 = 2867,56.",
+        "Addizionale regionale: 15000×1,23% + (22829,75−15000)×1,58% = 184,50 + 123,71 = 308,21. Addizionale comunale: imponibile ≤ 23.000, esente, 0.",
+        "Trattamento integrativo: capienza = max(0, 2383,28 − 5250,84) = 0. Importo 0.",
+        "Netto annuo = 25000 − 2170,25 − 2867,56 − 308,21 + 0 = 19653,98. Netto mensile su 14 = 1403,86."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2024 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "institutes.employee_contribution_relief 2024, bande 7%/6%/0% su employee_ordinary_contribution, art. 1 comma 15 L. 213/2023, fonte primaria citata da secondarie concordanti",
+        "conventions.contribution_relief_annualization, monthly_threshold_installment_basis=13, excluded_installments=[tredicesima,quattordicesima], circolare INPS n. 11/2024",
+        "income_tax.brackets 2024 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 1 D.Lgs. 216/2023, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2024, con entitlement_gate (correttivo 75 euro specifico 2024), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 D.Lgs. 216/2023, fonte primaria letta"
+      ],
+      "verifies": "Punto di confine dell'esonero contributivo 2024 dove la scelta del divisore (13 mensilità per convenzione contro le 14 mensilità del case_profile) cambia la fascia applicabile e quindi l'importo dell'esonero. È il punto esplicitamente segnalato come tensione nella nota di conventions.contribution_relief_annualization.",
+      "tolerance_eur": 0.01,
+      "note": "Un motore che usasse RAL/14 al posto di RAL/13 per selezionare la fascia otterrebbe un esonero maggiore (banda 7% invece di 6%) e quindi un netto più alto di questo valore atteso. Lo scarto misura esattamente l'ambiguità dichiarata dalla convenzione."
+    },
+    {
+      "id": "2024_ral_30000_esonero_band2",
+      "tax_year": 2024,
+      "label": "RAL 30.000, esonero contributivo in seconda fascia (6%), confronto fra i tre anni",
+      "inputs": {
+        "annual_gross_pay_RAL": 30000,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 2604.3,
+          "contribution_base_used": 30000
+        },
+        "taxable_income": 27395.7,
+        "gross_tax": 6301.01,
+        "tax_credits": {
+          "employment_income_tax_credit": 2030.32,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 2030.32
+        },
+        "net_irpef_due": 4270.69,
+        "local_surtaxes": {
+          "regional_lombardia": 380.35,
+          "municipal_milano": 219.17,
+          "total": 599.52
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 22525.49,
+        "net_monthly_average_14_installments": 1608.96
+      },
+      "derivation": [
+        "monthly_taxable_pay = 30000 / 13 = 2307,69, sia con divisore 13 sia con divisore 14 (30000/14 = 2142,86) resta nella banda 1923-2692: nessuna tensione sul divisore in questo punto, a differenza dei casi RAL 25.000 e RAL 35.100.",
+        "Contributo IVS lordo = 30000 × 9,19% = 2757,00.",
+        "Contributo IVS mensile di riferimento = 2307,69 × 9,19% = 212,08. Riduzione mensile = 212,08 × 6% = 12,72. Riduzione annua = 12,72 × 12 = 152,70 (arrotondamenti intermedi).",
+        "Contributi trattenuti = 2757,00 − 152,70 = 2604,30.",
+        "Imponibile fiscale = 30000 − 2604,30 = 27395,70.",
+        "IRPEF lorda = 27395,70 × 23% = 6301,01.",
+        "Detrazione: imponibile nella banda 15.000-25.000? No, 27395,70 supera 25.000 ed è sotto 28.000: si applica la banda con maggiorazione, 1975 + 1190 × (28000 − 27395,70) / 13000 = 1975 + 55,32 = 2030,32.",
+        "Imposta netta = 6301,01 − 2030,32 = 4270,69.",
+        "Addizionale regionale: 15000×1,23% + (27395,70−15000)×1,58% = 184,50 + 195,85 = 380,35. Addizionale comunale: imponibile 27395,70 > 23.000, quindi tassato per l'intero: 27395,70 × 0,8% = 219,17.",
+        "Trattamento integrativo: capienza = max(0, 2030,32 − 6301,01) = 0. Importo 0.",
+        "Netto annuo = 30000 − 2604,30 − 4270,69 − (380,35+219,17) + 0 = 22525,49. Netto mensile su 14 = 1608,96."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2024 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "institutes.employee_contribution_relief 2024, bande 7%/6%/0% su employee_ordinary_contribution, art. 1 comma 15 L. 213/2023, fonte primaria citata da secondarie concordanti",
+        "conventions.contribution_relief_annualization, monthly_threshold_installment_basis=13, excluded_installments=[tredicesima,quattordicesima], circolare INPS n. 11/2024",
+        "income_tax.brackets 2024 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 1 D.Lgs. 216/2023, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2024, con entitlement_gate (correttivo 75 euro specifico 2024), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 D.Lgs. 216/2023, fonte primaria letta"
+      ],
+      "verifies": "RAL richiesta esplicitamente dal mandato per il confronto fra i tre anni a parità di stipendio lordo. Copre anche la banda 6% dell'esonero 2024 senza ambiguità di divisore e l'ingresso nella banda con maggiorazione della detrazione (25.000-28.000). Va confrontato con 2025_ral_30000_cross_year e 2026_ral_30000_cross_year.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2024_ral_35100_esonero_soglia2_tension",
+      "tax_year": 2024,
+      "label": "RAL 35.100, esonero contributivo: tensione sulla soglia dei 2.692 euro mensili",
+      "inputs": {
+        "annual_gross_pay_RAL": 35100,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 3225.69,
+          "contribution_base_used": 35100
+        },
+        "taxable_income": 31874.31,
+        "gross_tax": 7796.01,
+        "tax_credits": {
+          "employment_income_tax_credit": 1638.64,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 1638.64
+        },
+        "net_irpef_due": 6157.37,
+        "local_surtaxes": {
+          "regional_lombardia": 456.54,
+          "municipal_milano": 254.99,
+          "total": 711.53
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 25005.41,
+        "net_monthly_average_14_installments": 1786.1
+      },
+      "derivation": [
+        "monthly_taxable_pay (base 13 mensilità) = 35100 / 13 = 2700,00, sopra la soglia di 2692: nessuna riduzione, aliquota 0%.",
+        "Con una lettura a 14 mensilità, 35100 / 14 = 2507,14, sotto 2692: si sarebbe nella banda al 6%. La scelta del divisore decide se l'esonero è zero o positivo.",
+        "Il valore atteso applica la convenzione a 13 mensilità, come fissato in conventions.contribution_relief_annualization: nessuna riduzione.",
+        "Contributo IVS lordo = 35100 × 9,19% = 3225,69. Nessuna riduzione, quindi contributi trattenuti = 3225,69.",
+        "Imponibile fiscale = 35100 − 3225,69 = 31874,31.",
+        "IRPEF lorda: 28000×23% + (31874,31−28000)×35% = 6440,00 + 1356,01 = 7796,01.",
+        "Detrazione: imponibile 31874,31 è nella banda 28.000-35.000, formula 65 + 1910 × (50000 − 31874,31) / 22000 = 65 + 1573,64 = 1638,64.",
+        "Imposta netta = 7796,01 − 1638,64 = 6157,37.",
+        "Addizionale regionale: 15000×1,23% + 13000×1,58% + (31874,31−28000)×1,72% = 184,50 + 205,40 + 66,64 = 456,54. Addizionale comunale: imponibile > 23.000, 31874,31 × 0,8% = 254,99.",
+        "Trattamento integrativo: imponibile 31874,31 nella fascia 15.000-28.000? No, supera 28.000: fuori dalle due bande con importo, quindi 0.",
+        "Netto annuo = 35100 − 3225,69 − 6157,37 − (456,54+254,99) + 0 = 25005,41. Netto mensile su 14 = 1786,10."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2024 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "institutes.employee_contribution_relief 2024, bande 7%/6%/0% su employee_ordinary_contribution, art. 1 comma 15 L. 213/2023, fonte primaria citata da secondarie concordanti",
+        "conventions.contribution_relief_annualization, monthly_threshold_installment_basis=13, excluded_installments=[tredicesima,quattordicesima], circolare INPS n. 11/2024",
+        "income_tax.brackets 2024 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 1 D.Lgs. 216/2023, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2024, con entitlement_gate (correttivo 75 euro specifico 2024), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 D.Lgs. 216/2023, fonte primaria letta"
+      ],
+      "verifies": "Seconda soglia dell'esonero contributivo 2024 (2.692 euro mensili) nello stesso punto di tensione fra base a 13 e a 14 mensilità. Qui la differenza di divisore decide fra esonero zero ed esonero al 6%, non solo fra due aliquote positive.",
+      "tolerance_eur": 0.01,
+      "note": "Un motore che leggesse la soglia su 14 mensilità accrediterebbe un esonero che la convenzione a 13 mensilità nega del tutto. È il punto di maggiore impatto pratico della tensione dichiarata nella nota di conventions.contribution_relief_annualization."
+    },
+    {
+      "id": "2024_ral_38000_esonero_band3_zero",
+      "tax_year": 2024,
+      "label": "RAL 38.000, fuori esonero contributivo con qualunque divisore",
+      "inputs": {
+        "annual_gross_pay_RAL": 38000,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 3492.2,
+          "contribution_base_used": 38000
+        },
+        "taxable_income": 34507.8,
+        "gross_tax": 8717.73,
+        "tax_credits": {
+          "employment_income_tax_credit": 1410,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 1410
+        },
+        "net_irpef_due": 7307.73,
+        "local_surtaxes": {
+          "regional_lombardia": 501.83,
+          "municipal_milano": 276.06,
+          "total": 777.89
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 26422.18,
+        "net_monthly_average_14_installments": 1887.3
+      },
+      "derivation": [
+        "monthly_taxable_pay a 13 mensilità = 38000/13 = 2923,08; a 14 mensilità = 38000/14 = 2714,29. Entrambi superano 2692: nessuna tensione, esonero zero in ogni lettura.",
+        "Contributo IVS lordo = 38000 × 9,19% = 3492,20. Nessuna riduzione.",
+        "Imponibile fiscale = 38000 − 3492,20 = 34507,80.",
+        "IRPEF lorda: 28000×23% + (34507,80−28000)×35% = 6440,00 + 2277,73 = 8717,73.",
+        "Detrazione: imponibile 34507,80 nella banda 28.000-35.000, 65 + 1910 × (50000−34507,80)/22000 = 65 + 1345,00 = 1410,00.",
+        "Imposta netta = 8717,73 − 1410,00 = 7307,73.",
+        "Addizionale regionale: 184,50 + 205,40 + (34507,80−28000)×1,72% = 184,50+205,40+111,93 = 501,83. Addizionale comunale: 34507,80 × 0,8% = 276,06.",
+        "Trattamento integrativo: imponibile oltre 28.000, importo 0.",
+        "Netto annuo = 38000 − 3492,20 − 7307,73 − (501,83+276,06) + 0 = 26422,18. Netto mensile su 14 = 1887,30."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2024 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "institutes.employee_contribution_relief 2024, bande 7%/6%/0% su employee_ordinary_contribution, art. 1 comma 15 L. 213/2023, fonte primaria citata da secondarie concordanti",
+        "conventions.contribution_relief_annualization, monthly_threshold_installment_basis=13, excluded_installments=[tredicesima,quattordicesima], circolare INPS n. 11/2024",
+        "income_tax.brackets 2024 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 1 D.Lgs. 216/2023, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2024, con entitlement_gate (correttivo 75 euro specifico 2024), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 D.Lgs. 216/2023, fonte primaria letta"
+      ],
+      "verifies": "Controllo di chiusura sopra entrambe le soglie dell'esonero contributivo 2024, dove la scelta del divisore (13 o 14 mensilità) non cambia il risultato: conferma che la tensione segnalata è locale ai due punti di soglia e non contamina l'intero dominio.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_8810_below_exemption_gate_closed",
+      "tax_year": 2025,
+      "label": "RAL 8.809,60 (imponibile 8.000): sotto la soglia di esenzione, cancello del trattamento integrativo chiuso",
+      "inputs": {
+        "annual_gross_pay_RAL": 8809.6,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 809.6,
+          "contribution_base_used": 8809.6
+        },
+        "taxable_income": 8000,
+        "gross_tax": 1840,
+        "tax_credits": {
+          "employment_income_tax_credit": 1955,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 1955
+        },
+        "net_irpef_due": 0,
+        "local_surtaxes": {
+          "regional_lombardia": 0,
+          "municipal_milano": 0,
+          "total": 0
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 568,
+          "supplementary_treatment": 0,
+          "total": 568
+        },
+        "net_annual": 8568,
+        "net_monthly_average_14_installments": 612
+      },
+      "derivation": [
+        "Contributo IVS = 8809,60 × 9,19% = 809,60. Imponibile fiscale = 8809,60 − 809,60 = 8000,00 esatto.",
+        "IRPEF lorda = 8000 × 23% = 1840,00.",
+        "Detrazione lavoro dipendente: imponibile 8000 ≤ 15.000, importo flat 1955 (sopra il minimo di 690). Imposta netta = max(0, 1840,00 − 1955,00) = 0.",
+        "Cancello trattamento integrativo: soglia = detrazione (1955) − 75 = 1880,00. Imposta lorda sui redditi di lavoro dipendente (1840,00) non supera 1880,00: cancello chiuso, trattamento integrativo = 0.",
+        "Somma non imponibile cuneo: total_income 8000 ≤ 20.000, eligibile. employment_income 8000 ≤ 8.500, aliquota 7,1%: 8000 × 7,1% = 568,00.",
+        "Addizionali: l'imposta netta è zero, quindi né la regionale né la comunale sono dovute (art. 50 comma 2 D.Lgs. 446/1997, art. 1 comma 4 D.Lgs. 360/1998). Se lo fossero, la regionale varrebbe 8000 × 1,23% = 98,40 e la comunale sarebbe comunque esente sotto i 23.000 di imponibile.",
+        "Netto annuo = 8809,60 − 809,60 − 0 − 0 + 568,00 = 8568,00. Netto mensile su 14 = 612,00."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Caso richiesto sotto la soglia di esenzione: l'imposta netta risulta zero perché la detrazione supera l'imposta lorda. Verifica anche il cancello di spettanza del trattamento integrativo: qui il cancello è chiuso perché l'imposta lorda sui redditi di lavoro dipendente (1.840,00) non supera la detrazione dell'art. 13 comma 1 diminuita di 75 euro (1.955,00 − 75 = 1.880,00). Caso corretto in Fase 7: la versione precedente addebitava l'addizionale regionale a fronte di un'imposta netta pari a zero. Art. 50 comma 2 D.Lgs. 446/1997 e art. 1 comma 4 D.Lgs. 360/1998: le addizionali sono dovute solo se l'IRPEF, al netto delle detrazioni, risulta dovuta. Qui l'imposta netta è zero, quindi non sono dovute.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_9911_gate_open_low_income",
+      "tax_year": 2025,
+      "label": "RAL 9.910,80 (imponibile 9.000): cancello del trattamento integrativo aperto, imposta netta positiva",
+      "inputs": {
+        "annual_gross_pay_RAL": 9910.8,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 910.8,
+          "contribution_base_used": 9910.8
+        },
+        "taxable_income": 9000,
+        "gross_tax": 2070,
+        "tax_credits": {
+          "employment_income_tax_credit": 1955,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 1955
+        },
+        "net_irpef_due": 115,
+        "local_surtaxes": {
+          "regional_lombardia": 110.7,
+          "municipal_milano": 0,
+          "total": 110.7
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 477,
+          "supplementary_treatment": 1200,
+          "total": 1677
+        },
+        "net_annual": 10451.3,
+        "net_monthly_average_14_installments": 746.52
+      },
+      "derivation": [
+        "Contributo IVS = 9910,80 × 9,19% = 910,80. Imponibile fiscale = 9910,80 − 910,80 = 9000,00 esatto.",
+        "IRPEF lorda = 9000 × 23% = 2070,00. Detrazione flat 1955 (imponibile ≤ 15.000). Imposta netta = 2070,00 − 1955,00 = 115,00.",
+        "Cancello: soglia = 1955 − 75 = 1880,00. Imposta lorda lavoro dipendente 2070,00 > 1880,00: cancello aperto. Imponibile 9000 ≤ 15.000, banda con importo fisso 1200 (nessun limite di capienza in questa banda): trattamento integrativo = 1200,00.",
+        "Somma non imponibile cuneo: employment_income 9000, banda 8.500-15.000, aliquota 5,3%: 9000 × 5,3% = 477,00.",
+        "Addizionale regionale: 9000 × 1,23% = 110,70. Addizionale comunale: esente.",
+        "Netto annuo = 9910,80 − 910,80 − 115,00 − 110,70 + (477,00+1200,00) = 10451,30. Netto mensile su 14 = 746,52."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Cancello aperto dell'entitlement_gate: l'imposta lorda sui redditi di lavoro dipendente (2.070,00) supera la soglia di 1.880,00, quindi il trattamento integrativo di 1.200 euro spetta per intero anche se l'imposta netta dovuta non è zero. Dimostra che il cancello decide la spettanza indipendentemente dal fatto che l'imposta netta sia già positiva.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_9359_cuneo_rate_7_1_below_8500",
+      "tax_year": 2025,
+      "label": "RAL 9.359,10 (imponibile 8.499): aliquota 7,1% della somma non imponibile, appena sotto 8.500",
+      "inputs": {
+        "annual_gross_pay_RAL": 9359.1,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 860.1,
+          "contribution_base_used": 9359.1
+        },
+        "taxable_income": 8499,
+        "gross_tax": 1954.77,
+        "tax_credits": {
+          "employment_income_tax_credit": 1955,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 1955
+        },
+        "net_irpef_due": 0,
+        "local_surtaxes": {
+          "regional_lombardia": 0,
+          "municipal_milano": 0,
+          "total": 0
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 603.43,
+          "supplementary_treatment": 1200,
+          "total": 1803.43
+        },
+        "net_annual": 10302.43,
+        "net_monthly_average_14_installments": 735.89
+      },
+      "derivation": [
+        "Contributo IVS = 9359,10 × 9,19% = 860,10. Imponibile fiscale = 9359,10 − 860,10 = 8499,00.",
+        "IRPEF lorda = 8499 × 23% = 1954,77. Detrazione flat 1955. Imposta netta = max(0, 1954,77 − 1955,00) = 0.",
+        "Cancello trattamento integrativo: soglia 1880,00, imposta lorda 1954,77 > 1880,00: cancello aperto, imponibile 8499 ≤ 15.000, importo 1200,00.",
+        "Somma non imponibile: employment_income 8499 ≤ 8.500, aliquota 7,1%: 8499 × 7,1% = 603,43.",
+        "Addizionali: imposta netta zero, nessuna addizionale dovuta (art. 50 comma 2 D.Lgs. 446/1997, art. 1 comma 4 D.Lgs. 360/1998). Se dovute, la regionale sarebbe 8499 × 1,23% = 104,54; la comunale è comunque esente.",
+        "Netto annuo = 9359,10 − 860,10 − 0 − 0 + (603,43+1200,00) = 10302,43. Netto mensile su 14 = 735,89."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Punto di cambio percentuale della somma non imponibile del cuneo fiscale: appena sotto 8.500 di reddito di lavoro dipendente si applica ancora il 7,1%. Caso corretto in Fase 7: la versione precedente addebitava l'addizionale regionale a fronte di un'imposta netta pari a zero. Art. 50 comma 2 D.Lgs. 446/1997 e art. 1 comma 4 D.Lgs. 360/1998: le addizionali sono dovute solo se l'IRPEF, al netto delle detrazioni, risulta dovuta. Qui l'imposta netta è zero, quindi non sono dovute.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_9361_cuneo_rate_5_3_above_8500",
+      "tax_year": 2025,
+      "label": "RAL 9.361,30 (imponibile 8.501): aliquota 5,3% della somma non imponibile, appena sopra 8.500",
+      "inputs": {
+        "annual_gross_pay_RAL": 9361.3,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 860.3,
+          "contribution_base_used": 9361.3
+        },
+        "taxable_income": 8501,
+        "gross_tax": 1955.23,
+        "tax_credits": {
+          "employment_income_tax_credit": 1955,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 1955
+        },
+        "net_irpef_due": 0.23,
+        "local_surtaxes": {
+          "regional_lombardia": 104.56,
+          "municipal_milano": 0,
+          "total": 104.56
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 450.55,
+          "supplementary_treatment": 1200,
+          "total": 1650.55
+        },
+        "net_annual": 10046.76,
+        "net_monthly_average_14_installments": 717.63
+      },
+      "derivation": [
+        "Contributo IVS = 9361,30 × 9,19% = 860,30. Imponibile fiscale = 9361,30 − 860,30 = 8501,00.",
+        "IRPEF lorda = 8501 × 23% = 1955,23. Detrazione flat 1955. Imposta netta = max(0, 1955,23 − 1955,00) = 0,23.",
+        "Cancello: soglia 1880,00, imposta lorda 1955,23 > 1880,00: aperto, importo 1200,00.",
+        "Somma non imponibile: employment_income 8501, banda 8.500-15.000, aliquota 5,3%: 8501 × 5,3% = 450,55.",
+        "Addizionale regionale: 8501 × 1,23% = 104,56. Comunale: esente.",
+        "Netto annuo = 9361,30 − 860,30 − 0,23 − 104,56 + (450,55+1200,00) = 10046,76. Netto mensile su 14 = 717,63."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Stesso punto di cambio percentuale della somma non imponibile, appena sopra 8.500: l'aliquota scende dal 7,1% al 5,3%, e la somma non imponibile diminuisce nonostante il reddito sia più alto.",
+      "tolerance_eur": 0.01,
+      "note": "A parità di quasi tutto, guadagnare due euro di imponibile in più (da 8.499 a 8.501) riduce la somma non imponibile di 152,88 euro (da 603,43 a 450,55), perché l'aliquota scende dal 7,1% al 5,3% su tutta la base e non solo sull'eccedenza. È un gradino, non una franchigia."
+    },
+    {
+      "id": "2025_ral_16517_art13_below_15000",
+      "tax_year": 2025,
+      "label": "RAL 16.516,90 (imponibile 14.999): detrazione lavoro dipendente appena sotto la soglia dei 15.000",
+      "inputs": {
+        "annual_gross_pay_RAL": 16516.9,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 1517.9,
+          "contribution_base_used": 16516.9
+        },
+        "taxable_income": 14999,
+        "gross_tax": 3449.77,
+        "tax_credits": {
+          "employment_income_tax_credit": 1955,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 1955
+        },
+        "net_irpef_due": 1494.77,
+        "local_surtaxes": {
+          "regional_lombardia": 184.49,
+          "municipal_milano": 0,
+          "total": 184.49
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 794.95,
+          "supplementary_treatment": 1200,
+          "total": 1994.95
+        },
+        "net_annual": 15314.69,
+        "net_monthly_average_14_installments": 1093.91
+      },
+      "derivation": [
+        "Contributo IVS = 16516,90 × 9,19% = 1517,90. Imponibile fiscale = 16516,90 − 1517,90 = 14999,00.",
+        "IRPEF lorda = 14999 × 23% = 3449,77.",
+        "Detrazione: imponibile 14999 ≤ 15.000, importo flat 1955. Imposta netta = 3449,77 − 1955,00 = 1494,77.",
+        "Cancello trattamento integrativo: soglia 1880,00, imposta lorda 3449,77 > 1880,00: aperto, imponibile 14999 ≤ 15.000, importo 1200,00.",
+        "Somma non imponibile: employment_income 14999, banda 8.500-15.000, aliquota 5,3%: 14999 × 5,3% = 794,95.",
+        "Addizionale regionale: 14999 × 1,23% = 184,49. Comunale: esente.",
+        "Netto annuo = 16516,90 − 1517,90 − 1494,77 − 184,49 + (794,95+1200,00) = 15314,69. Netto mensile su 14 = 1093,91."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Punto di discontinuità dell'art. 13 comma 1 TUIR a 15.000 euro: sotto la soglia la detrazione è flat a 1.955 euro indipendentemente dal reddito.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_16519_art13_gradino_above_15000",
+      "tax_year": 2025,
+      "label": "RAL 16.519,11 (imponibile 15.001): il gradino dell'art. 13 subito sopra i 15.000",
+      "inputs": {
+        "annual_gross_pay_RAL": 16519.11,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 1518.11,
+          "contribution_base_used": 16519.11
+        },
+        "taxable_income": 15001,
+        "gross_tax": 3450.23,
+        "tax_credits": {
+          "employment_income_tax_credit": 3099.91,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 3099.91
+        },
+        "net_irpef_due": 350.32,
+        "local_surtaxes": {
+          "regional_lombardia": 184.52,
+          "municipal_milano": 0,
+          "total": 184.52
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 720.05,
+          "supplementary_treatment": 0,
+          "total": 720.05
+        },
+        "net_annual": 15186.21,
+        "net_monthly_average_14_installments": 1084.73
+      },
+      "derivation": [
+        "Contributo IVS = 16519,11 × 9,19% = 1518,11. Imponibile fiscale = 16519,11 − 1518,11 = 15001,00.",
+        "IRPEF lorda = 15001 × 23% = 3450,23.",
+        "Detrazione: imponibile 15001, banda 15.000-25.000, 1910 + 1190 × (28000−15001)/13000 = 1910 + 1189,91 = 3099,91.",
+        "Imposta netta = 3450,23 − 3099,91 = 350,32.",
+        "Cancello trattamento integrativo: qui il cancello non si applica più (imponibile > 15.000): la banda 15.000-28.000 usa limited_to_credit_capacity. Capienza = max(0, 3099,91 − 3450,23) = 0 (l'imposta lorda supera la detrazione). Trattamento integrativo = 0.",
+        "Somma non imponibile: employment_income 15001, banda oltre 15.000, aliquota 4,8%: 15001 × 4,8% = 720,05.",
+        "Addizionale regionale: 15000×1,23% + 1×1,58% = 184,50+0,02 = 184,52. Comunale: esente.",
+        "Netto annuo = 16519,11 − 1518,11 − 350,32 − 184,52 + 720,05 = 15186,21. Netto mensile su 14 = 1084,73."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Stesso confine, appena sopra: la detrazione salta da 1.955,00 a 3.099,91 (+1.144,91) per soli due euro di imponibile in più, perché la banda 15.000-25.000 parte da un valore più alto di quella flat sotto 15.000. È il gradino paradossale dell'art. 13 comma 1 TUIR, un punto dove i motori sbagliano se assumono una detrazione monotona decrescente. Contemporaneamente il trattamento integrativo, che sotto 15.000 vale 1.200 fissi, sopra 15.000 dipende dalla capienza delle detrazioni e qui si azzera: il netto annuo risulta più basso di quello del caso appena sotto la soglia, nonostante il reddito lordo sia superiore.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_22023_cuneo_eligibility_below_20000",
+      "tax_year": 2025,
+      "label": "RAL 22.022,90 (imponibile 19.999): dentro la soglia di eleggibilità dei 20.000 per la somma non imponibile",
+      "inputs": {
+        "annual_gross_pay_RAL": 22022.9,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 2023.9,
+          "contribution_base_used": 22022.9
+        },
+        "taxable_income": 19999,
+        "gross_tax": 4599.77,
+        "tax_credits": {
+          "employment_income_tax_credit": 2642.4,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 2642.4
+        },
+        "net_irpef_due": 1957.37,
+        "local_surtaxes": {
+          "regional_lombardia": 263.48,
+          "municipal_milano": 0,
+          "total": 263.48
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 959.95,
+          "supplementary_treatment": 0,
+          "total": 959.95
+        },
+        "net_annual": 18738.1,
+        "net_monthly_average_14_installments": 1338.44
+      },
+      "derivation": [
+        "Contributo IVS = 22022,90 × 9,19% = 2023,90. Imponibile fiscale = 22022,90 − 2023,90 = 19999,00.",
+        "IRPEF lorda = 19999 × 23% = 4599,77.",
+        "Detrazione: imponibile 19999, banda 15.000-25.000, 1910 + 1190×(28000−19999)/13000 = 1910 + 732,40 = 2642,40. Imposta netta = 4599,77 − 2642,40 = 1957,37.",
+        "Eleggibilità somma non imponibile: total_income 19999 ≤ 20.000, eligibile. employment_income 19999 > 15.000, aliquota 4,8%: 19999 × 4,8% = 959,95.",
+        "Trattamento integrativo: imponibile nella fascia 15.000-28.000, capienza = max(0, 2642,40−4599,77) = 0. Importo 0.",
+        "Addizionale regionale: 15000×1,23%+4999×1,58% = 184,50+78,98 = 263,48. Comunale: esente.",
+        "Netto annuo = 22022,90 − 2023,90 − 1957,37 − 263,48 + 959,95 = 18738,10. Netto mensile su 14 = 1338,44."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Soglia di eleggibilità della somma non imponibile del cuneo fiscale (total_income fino a 20.000 incluso): qui il reddito complessivo resta appena sotto 20.000 e la somma non imponibile spetta.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_22025_cuneo_eligibility_cliff_above_20000",
+      "tax_year": 2025,
+      "label": "RAL 22.025,11 (imponibile 20.001): fuori dalla soglia di eleggibilità, la somma non imponibile si azzera di scatto",
+      "inputs": {
+        "annual_gross_pay_RAL": 22025.11,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 2024.11,
+          "contribution_base_used": 22025.11
+        },
+        "taxable_income": 20001,
+        "gross_tax": 4600.23,
+        "tax_credits": {
+          "employment_income_tax_credit": 2642.22,
+          "low_income_additional_tax_credit": 1000,
+          "high_income_tax_credit_reduction": 0,
+          "total": 3642.22
+        },
+        "net_irpef_due": 958.01,
+        "local_surtaxes": {
+          "regional_lombardia": 263.52,
+          "municipal_milano": 0,
+          "total": 263.52
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 18779.47,
+        "net_monthly_average_14_installments": 1341.39
+      },
+      "derivation": [
+        "Contributo IVS = 22025,11 × 9,19% = 2024,11. Imponibile fiscale = 22025,11 − 2024,11 = 20001,00.",
+        "IRPEF lorda = 20001 × 23% = 4600,23.",
+        "Detrazione lavoro dipendente: 1910 + 1190×(28000−20001)/13000 = 1910 + 732,22 = 2642,22.",
+        "Ulteriore detrazione cuneo: total_income 20001, banda 20.000-32.000, importo flat 1000.",
+        "Totale detrazioni = 2642,22 + 1000,00 = 3642,22. Imposta netta = 4600,23 − 3642,22 = 958,01.",
+        "Eleggibilità somma non imponibile: total_income 20001 > 20.000, NON eligibile. Importo 0 (contro i 959,95 del caso a 19.999 di imponibile).",
+        "Trattamento integrativo: capienza = max(0, 2642,22−4600,23) = 0. Importo 0.",
+        "Addizionale regionale: 184,50 + 5001×1,58% = 184,50+79,02 = 263,52. Comunale: esente.",
+        "Netto annuo = 22025,11 − 2024,11 − 958,01 − 263,52 + 0 = 18779,47. Netto mensile su 14 = 1341,39."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Stesso confine, appena sopra: il reddito complessivo supera 20.000 e la somma non imponibile passa da 959,95 a zero, un vero scalino secco di eleggibilità e non solo un cambio di aliquota. Nello stesso punto entra in gioco l'ulteriore detrazione (1.000 euro flat da 20.000 a 32.000), che compensa solo in parte la perdita.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_25327_milano_below_threshold",
+      "tax_year": 2025,
+      "label": "RAL 25.326,51 (imponibile 22.999): appena sotto la soglia di esenzione dell'addizionale comunale di Milano",
+      "inputs": {
+        "annual_gross_pay_RAL": 25326.51,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 2327.51,
+          "contribution_base_used": 25326.51
+        },
+        "taxable_income": 22999,
+        "gross_tax": 5289.77,
+        "tax_credits": {
+          "employment_income_tax_credit": 2367.78,
+          "low_income_additional_tax_credit": 1000,
+          "high_income_tax_credit_reduction": 0,
+          "total": 3367.78
+        },
+        "net_irpef_due": 1921.99,
+        "local_surtaxes": {
+          "regional_lombardia": 310.88,
+          "municipal_milano": 0,
+          "total": 310.88
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 20766.13,
+        "net_monthly_average_14_installments": 1483.3
+      },
+      "derivation": [
+        "Contributo IVS = 25326,51 × 9,19% = 2327,51. Imponibile fiscale = 25326,51 − 2327,51 = 22999,00.",
+        "IRPEF lorda = 22999 × 23% = 5289,77.",
+        "Detrazione: imponibile nella fascia con maggiorazione (25.000-28.000)? No, 22999 < 25.000: banda 15.000-25.000, 1910 + 1190×(28000−22999)/13000 = 1910+457,78 = 2367,78.",
+        "Ulteriore detrazione cuneo: total_income 22999, banda 20.000-32.000, 1000,00 flat.",
+        "Imposta netta = 5289,77 − (2367,78+1000,00) = 1921,99.",
+        "Addizionale comunale Milano: imponibile 22999 ≤ 23.000, esente, 0.",
+        "Addizionale regionale: 184,50 + 7999×1,58% = 184,50+126,38 = 310,88.",
+        "Netto annuo = 25326,51 − 2327,51 − 1921,99 − 310,88 + 0 = 20766,13. Netto mensile su 14 = 1483,30."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Soglia di esenzione a scalino secco dell'addizionale comunale di Milano (23.000): qui l'imponibile resta sotto la soglia e l'addizionale comunale è zero.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_25329_milano_above_cliff",
+      "tax_year": 2025,
+      "label": "RAL 25.328,71 (imponibile 23.001): appena sopra la soglia di Milano, addizionale sull'intero imponibile",
+      "inputs": {
+        "annual_gross_pay_RAL": 25328.71,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 2327.71,
+          "contribution_base_used": 25328.71
+        },
+        "taxable_income": 23001,
+        "gross_tax": 5290.23,
+        "tax_credits": {
+          "employment_income_tax_credit": 2367.6,
+          "low_income_additional_tax_credit": 1000,
+          "high_income_tax_credit_reduction": 0,
+          "total": 3367.6
+        },
+        "net_irpef_due": 1922.63,
+        "local_surtaxes": {
+          "regional_lombardia": 310.92,
+          "municipal_milano": 184.01,
+          "total": 494.93
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 20583.44,
+        "net_monthly_average_14_installments": 1470.25
+      },
+      "derivation": [
+        "Contributo IVS = 25328,71 × 9,19% = 2327,71. Imponibile fiscale = 25328,71 − 2327,71 = 23001,00.",
+        "IRPEF lorda = 23001 × 23% = 5290,23.",
+        "Detrazione: banda 15.000-25.000, 1910 + 1190×(28000−23001)/13000 = 1910+457,60 = 2367,60. Ulteriore detrazione cuneo: 1000,00 flat.",
+        "Imposta netta = 5290,23 − (2367,60+1000,00) = 1922,63.",
+        "Addizionale comunale Milano: imponibile 23001 > 23.000, cliff, tassato sull'intero: 23001 × 0,8% = 184,01 (contro 0 del caso a 22.999).",
+        "Addizionale regionale: 184,50 + 8001×1,58% = 184,50+126,42 = 310,92.",
+        "Netto annuo = 25328,71 − 2327,71 − 1922,63 − (310,92+184,01) + 0 = 20583,44. Netto mensile su 14 = 1470,25."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Stesso confine, appena sopra: due euro di imponibile in più fanno scattare 184,01 euro di addizionale comunale sull'intero imponibile, non solo sull'eccedenza. È l'effetto brutale dello scalino secco che il prompt segnala esplicitamente.",
+      "tolerance_eur": 0.01,
+      "note": "Confrontato con il caso a imponibile 22.999, il netto annuo scende di 182,69 euro (da 20.766,13 a 20.583,44) per soli due euro di reddito lordo in più: interamente addizionale comunale in più, per effetto dello scalino secco."
+    },
+    {
+      "id": "2025_ral_27530_art13_maggiorazione_entrata_below",
+      "tax_year": 2025,
+      "label": "RAL 27.530,01 (imponibile 25.000): appena sotto l'ingresso nella maggiorazione dei 65 euro",
+      "inputs": {
+        "annual_gross_pay_RAL": 27530.01,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 2530.01,
+          "contribution_base_used": 27530.01
+        },
+        "taxable_income": 25000,
+        "gross_tax": 5750,
+        "tax_credits": {
+          "employment_income_tax_credit": 2184.62,
+          "low_income_additional_tax_credit": 1000,
+          "high_income_tax_credit_reduction": 0,
+          "total": 3184.62
+        },
+        "net_irpef_due": 2565.38,
+        "local_surtaxes": {
+          "regional_lombardia": 342.5,
+          "municipal_milano": 200,
+          "total": 542.5
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 21892.12,
+        "net_monthly_average_14_installments": 1563.72
+      },
+      "derivation": [
+        "Contributo IVS = 27530,01 × 9,19% = 2530,01. Imponibile fiscale = 27530,01 − 2530,01 = 25000,00.",
+        "IRPEF lorda = 25000 × 23% = 5750,00.",
+        "Detrazione: imponibile 25000, ancora banda senza maggiorazione (fino a 25.000 incluso), 1910 + 1190×(28000−25000)/13000 = 1910+274,62 = 2184,62.",
+        "Ulteriore detrazione cuneo: total_income 25000, banda 20.000-32.000, 1000,00 flat.",
+        "Imposta netta = 5750,00 − (2184,62+1000,00) = 2565,38.",
+        "Addizionale comunale: imponibile > 23.000, 25000×0,8% = 200,00. Addizionale regionale: 184,50 + 10000×1,58% = 184,50+158,00 = 342,50.",
+        "Netto annuo = 27530,01 − 2530,01 − 2565,38 − (342,50+200,00) + 0 = 21892,12. Netto mensile su 14 = 1563,72."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Ingresso nella maggiorazione di 65 euro dell'art. 13 comma 1.1 TUIR a 25.000 euro di reddito complessivo: a 25.000 esatti si è ancora nella banda senza maggiorazione.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_27531_art13_maggiorazione_entrata_above",
+      "tax_year": 2025,
+      "label": "RAL 27.531,11 (imponibile 25.001): appena sopra, la maggiorazione di 65 euro entra in vigore",
+      "inputs": {
+        "annual_gross_pay_RAL": 27531.11,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 2530.11,
+          "contribution_base_used": 27531.11
+        },
+        "taxable_income": 25001,
+        "gross_tax": 5750.23,
+        "tax_credits": {
+          "employment_income_tax_credit": 2249.52,
+          "low_income_additional_tax_credit": 1000,
+          "high_income_tax_credit_reduction": 0,
+          "total": 3249.52
+        },
+        "net_irpef_due": 2500.71,
+        "local_surtaxes": {
+          "regional_lombardia": 342.52,
+          "municipal_milano": 200.01,
+          "total": 542.53
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 21957.76,
+        "net_monthly_average_14_installments": 1568.41
+      },
+      "derivation": [
+        "Contributo IVS = 27531,11 × 9,19% = 2530,11. Imponibile fiscale = 27531,11 − 2530,11 = 25001,00.",
+        "IRPEF lorda = 25001 × 23% = 5750,23.",
+        "Detrazione: imponibile 25001, banda con maggiorazione (25.000-28.000), 1975 + 1190×(28000−25001)/13000 = 1975+274,52 = 2249,52.",
+        "Ulteriore detrazione cuneo: 1000,00 flat. Imposta netta = 5750,23 − (2249,52+1000,00) = 2500,71.",
+        "Addizionale comunale: 25001×0,8% = 200,01. Addizionale regionale: 184,50 + 10001×1,58% = 184,50+158,02 = 342,52.",
+        "Netto annuo = 27531,11 − 2530,11 − 2500,71 − (342,52+200,01) + 0 = 21957,76. Netto mensile su 14 = 1568,41."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Stesso confine, appena sopra: la detrazione sale da 2.184,62 a 2.249,52, un salto di 64,90 euro dovuto alla maggiorazione dell'art. 13 comma 1.1 TUIR che scatta oltre i 25.000 euro di reddito complessivo.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_38542_art13_maggiorazione_uscita_below",
+      "tax_year": 2025,
+      "label": "RAL 38.542,01 (imponibile 35.000): appena dentro l'ultimo punto della maggiorazione dei 65 euro",
+      "inputs": {
+        "annual_gross_pay_RAL": 38542.01,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 3542.01,
+          "contribution_base_used": 38542.01
+        },
+        "taxable_income": 35000,
+        "gross_tax": 8890,
+        "tax_credits": {
+          "employment_income_tax_credit": 1367.27,
+          "low_income_additional_tax_credit": 625,
+          "high_income_tax_credit_reduction": 0,
+          "total": 1992.27
+        },
+        "net_irpef_due": 6897.73,
+        "local_surtaxes": {
+          "regional_lombardia": 510.3,
+          "municipal_milano": 280,
+          "total": 790.3
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 27311.97,
+        "net_monthly_average_14_installments": 1950.86
+      },
+      "derivation": [
+        "Contributo IVS = 38542,01 × 9,19% = 3542,01. Imponibile fiscale = 38542,01 − 3542,01 = 35000,00.",
+        "IRPEF lorda: 28000×23% + 7000×35% = 6440,00+2450,00 = 8890,00.",
+        "Detrazione: imponibile 35000, ultima riga della banda con maggiorazione, 65 + 1910×(50000−35000)/22000 = 65+1302,27 = 1367,27.",
+        "Ulteriore detrazione cuneo: total_income 35000, banda 32.000-40.000, formula 1000×(40000−35000)/8000 = 625,00.",
+        "Imposta netta = 8890,00 − (1367,27+625,00) = 6897,73.",
+        "Addizionale comunale: 35000×0,8% = 280,00. Addizionale regionale: 184,50+205,40+7000×1,72% = 184,50+205,40+120,40 = 510,30.",
+        "Netto annuo = 38542,01 − 3542,01 − 6897,73 − (510,30+280,00) + 0 = 27311,97. Netto mensile su 14 = 1950,86."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Uscita dalla maggiorazione di 65 euro a 35.000 euro di reddito complessivo: a 35.000 esatti la maggiorazione è ancora inclusa.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_38543_art13_maggiorazione_uscita_above",
+      "tax_year": 2025,
+      "label": "RAL 38.543,11 (imponibile 35.001): appena sopra, la maggiorazione esce dalla detrazione",
+      "inputs": {
+        "annual_gross_pay_RAL": 38543.11,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 3542.11,
+          "contribution_base_used": 38543.11
+        },
+        "taxable_income": 35001,
+        "gross_tax": 8890.35,
+        "tax_credits": {
+          "employment_income_tax_credit": 1302.19,
+          "low_income_additional_tax_credit": 624.88,
+          "high_income_tax_credit_reduction": 0,
+          "total": 1927.06
+        },
+        "net_irpef_due": 6963.29,
+        "local_surtaxes": {
+          "regional_lombardia": 510.32,
+          "municipal_milano": 280.01,
+          "total": 790.33
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 27247.38,
+        "net_monthly_average_14_installments": 1946.24
+      },
+      "derivation": [
+        "Contributo IVS = 38543,11 × 9,19% = 3542,11. Imponibile fiscale = 38543,11 − 3542,11 = 35001,00.",
+        "IRPEF lorda: 28000×23% + 7001×35% = 6440,00+2450,35 = 8890,35.",
+        "Detrazione: imponibile 35001, banda 35.000-50.000 senza maggiorazione, 0 + 1910×(50000−35001)/22000 = 1302,19.",
+        "Ulteriore detrazione cuneo: 1000×(40000−35001)/8000 = 624,88.",
+        "Imposta netta = 8890,35 − (1302,19+624,88) = 6963,29.",
+        "Addizionale comunale: 35001×0,8% = 280,01. Addizionale regionale: 184,50+205,40+7001×1,72% = 184,50+205,40+120,42 = 510,32.",
+        "Netto annuo = 38543,11 − 3542,11 − 6963,29 − (510,32+280,01) + 0 = 27247,38. Netto mensile su 14 = 1946,24."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Stesso confine, appena sopra: la detrazione scende da 1.367,27 a 1.302,19, un calo di 65,08 euro dovuto all'uscita dalla maggiorazione dell'art. 13 comma 1.1 TUIR oltre i 35.000 euro.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_44047_cuneo_additional_credit_phaseout_below_40000",
+      "tax_year": 2025,
+      "label": "RAL 44.046,91 (imponibile 39.999): ulteriore detrazione cuneo appena prima dell'azzeramento a 40.000",
+      "inputs": {
+        "annual_gross_pay_RAL": 44046.91,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 4047.91,
+          "contribution_base_used": 44046.91
+        },
+        "taxable_income": 39999,
+        "gross_tax": 10639.65,
+        "tax_credits": {
+          "employment_income_tax_credit": 868.27,
+          "low_income_additional_tax_credit": 0.13,
+          "high_income_tax_credit_reduction": 0,
+          "total": 868.39
+        },
+        "net_irpef_due": 9771.26,
+        "local_surtaxes": {
+          "regional_lombardia": 596.28,
+          "municipal_milano": 319.99,
+          "total": 916.27
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 29311.47,
+        "net_monthly_average_14_installments": 2093.68
+      },
+      "derivation": [
+        "Contributo IVS = 44046,91 × 9,19% = 4047,91. Imponibile fiscale = 44046,91 − 4047,91 = 39999,00.",
+        "IRPEF lorda: 28000×23%+11999×35% = 6440,00+4199,65 = 10639,65.",
+        "Detrazione lavoro dipendente: imponibile 39999, banda 35.000-50.000, 1910×(50000−39999)/22000 = 868,27.",
+        "Ulteriore detrazione cuneo: banda 32.000-40.000, 1000×(40000−39999)/8000 = 0,13.",
+        "Imposta netta = 10639,65 − (868,27+0,13) = 9771,26 (0,13 arrotondati per eccesso da 0,125 per round_half_up).",
+        "Addizionale comunale: 39999×0,8% = 319,99. Addizionale regionale: 184,50+205,40+11999×1,72% = 184,50+205,40+206,38 = 596,28.",
+        "Netto annuo = 44046,91 − 4047,91 − 9771,26 − (596,28+319,99) + 0 = 29311,47. Netto mensile su 14 = 2093,68."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Soglia di azzeramento dell'ulteriore detrazione a 40.000 euro: appena sotto la soglia l'importo è ancora positivo, benché minimo (12 centesimi).",
+      "tolerance_eur": 0.02,
+      "note": "Tolleranza allargata a 2 centesimi su questo caso: l'importo atteso di 0,13 euro nasce da un arrotondamento a metà centesimo esatto (0,125), sensibile alla convenzione rounding_tie_break. Un motore che arrotondasse per difetto produrrebbe 0,12 invece di 0,13, uno scarto di un centesimo che si propaga fino al netto."
+    },
+    {
+      "id": "2025_ral_44049_cuneo_additional_credit_zero_above_40000",
+      "tax_year": 2025,
+      "label": "RAL 44.049,11 (imponibile 40.001): ulteriore detrazione cuneo azzerata sopra 40.000",
+      "inputs": {
+        "annual_gross_pay_RAL": 44049.11,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 4048.11,
+          "contribution_base_used": 44049.11
+        },
+        "taxable_income": 40001,
+        "gross_tax": 10640.35,
+        "tax_credits": {
+          "employment_income_tax_credit": 868.1,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 868.1
+        },
+        "net_irpef_due": 9772.25,
+        "local_surtaxes": {
+          "regional_lombardia": 596.32,
+          "municipal_milano": 320.01,
+          "total": 916.33
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 29312.42,
+        "net_monthly_average_14_installments": 2093.74
+      },
+      "derivation": [
+        "Contributo IVS = 44049,11 × 9,19% = 4048,11. Imponibile fiscale = 44049,11 − 4048,11 = 40001,00.",
+        "IRPEF lorda: 28000×23%+12001×35% = 6440,00+4200,35 = 10640,35.",
+        "Detrazione lavoro dipendente: imponibile 40001, banda 35.000-50.000, 1910×(50000−40001)/22000 = 868,10.",
+        "Ulteriore detrazione cuneo: total_income 40001 > 40.000, banda finale, importo 0.",
+        "Imposta netta = 10640,35 − 868,10 = 9772,25.",
+        "Addizionale comunale: 40001×0,8% = 320,01. Addizionale regionale: 184,50+205,40+12001×1,72% = 184,50+205,40+206,42 = 596,32.",
+        "Netto annuo = 44049,11 − 4048,11 − 9772,25 − (596,32+320,01) + 0 = 29312,42. Netto mensile su 14 = 2093,74."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Stesso confine, appena sopra: l'ulteriore detrazione cuneo è esattamente zero. A differenza della soglia di Milano o di quella di eleggibilità a 20.000, qui l'azzeramento è continuo (la formula lineare atterra su zero) e non uno scalino secco.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_55059_art13_azzeramento_below_50000",
+      "tax_year": 2025,
+      "label": "RAL 55.058,91 (imponibile 49.999): detrazione lavoro dipendente appena prima dell'azzeramento a 50.000",
+      "inputs": {
+        "annual_gross_pay_RAL": 55058.91,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 5059.91,
+          "contribution_base_used": 55058.91
+        },
+        "taxable_income": 49999,
+        "gross_tax": 14139.65,
+        "tax_credits": {
+          "employment_income_tax_credit": 0.09,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 0.09
+        },
+        "net_irpef_due": 14139.56,
+        "local_surtaxes": {
+          "regional_lombardia": 768.28,
+          "municipal_milano": 399.99,
+          "total": 1168.27
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 34691.17,
+        "net_monthly_average_14_installments": 2477.94
+      },
+      "derivation": [
+        "Contributo IVS = 55058,91 × 9,19% = 5059,91 (RAL sotto la prima fascia pensionabile 55.448: nessuna aliquota aggiuntiva). Imponibile fiscale = 55058,91 − 5059,91 = 49999,00.",
+        "IRPEF lorda: 28000×23%+21999×35% = 6440,00+7699,65 = 14139,65.",
+        "Detrazione: imponibile 49999, banda 35.000-50.000, 1910×(50000−49999)/22000 = 0,09.",
+        "Ulteriore detrazione cuneo: total_income 49999 > 40.000, importo 0.",
+        "Imposta netta = 14139,65 − 0,09 = 14139,56.",
+        "Addizionale comunale: 49999×0,8% = 399,99. Addizionale regionale: 184,50+205,40+21999×1,72% = 184,50+205,40+378,38 = 768,28.",
+        "Netto annuo = 55058,91 − 5059,91 − 14139,56 − (768,28+399,99) + 0 = 34691,17. Netto mensile su 14 = 2477,94."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Soglia di azzeramento dell'art. 13 comma 1 TUIR a 50.000 euro: appena sotto la soglia la detrazione è già quasi nulla (9 centesimi), a conferma che l'azzeramento è un fine-corsa continuo e non un salto.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_55061_art13_azzeramento_above_50000",
+      "tax_year": 2025,
+      "label": "RAL 55.061,12 (imponibile 50.001): detrazione lavoro dipendente esattamente zero sopra 50.000",
+      "inputs": {
+        "annual_gross_pay_RAL": 55061.12,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 5060.12,
+          "contribution_base_used": 55061.12
+        },
+        "taxable_income": 50001,
+        "gross_tax": 14140.43,
+        "tax_credits": {
+          "employment_income_tax_credit": 0,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 0
+        },
+        "net_irpef_due": 14140.43,
+        "local_surtaxes": {
+          "regional_lombardia": 768.32,
+          "municipal_milano": 400.01,
+          "total": 1168.33
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 34692.24,
+        "net_monthly_average_14_installments": 2478.02
+      },
+      "derivation": [
+        "Contributo IVS = 55061,12 × 9,19% = 5060,12. Imponibile fiscale = 55061,12 − 5060,12 = 50001,00.",
+        "IRPEF lorda, tre scaglioni: 28000×23% + 22000×35% + 1×43% = 6440,00 + 7700,00 + 0,43 = 14140,43. L'ultimo euro di imponibile (50000-50001) cade già nel terzo scaglione al 43%.",
+        "Detrazione: imponibile 50001 > 50.000, banda finale, importo 0. Imposta netta = 14140,43.",
+        "Addizionale comunale: 50001×0,8% = 400,01. Addizionale regionale: 184,50+205,40+22001×1,72% = 184,50+205,40+378,42 = 768,32.",
+        "Netto annuo = 55061,12 − 5060,12 − 14140,43 − (768,32+400,01) + 0 = 34692,24. Netto mensile su 14 = 2478,02."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Stesso confine, appena sopra: la detrazione dell'art. 13 comma 1 è esattamente zero, ultima riga della sesta banda dell'istituto. Conferma insieme al caso precedente che il passaggio a zero è liscio, non un gradino.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_20000_cross_year",
+      "tax_year": 2025,
+      "label": "RAL 20.000, confronto fra i tre anni (istituto cuneo attivo dal 2025)",
+      "inputs": {
+        "annual_gross_pay_RAL": 20000,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 1838,
+          "contribution_base_used": 20000
+        },
+        "taxable_income": 18162,
+        "gross_tax": 4177.26,
+        "tax_credits": {
+          "employment_income_tax_credit": 2810.56,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 2810.56
+        },
+        "net_irpef_due": 1366.7,
+        "local_surtaxes": {
+          "regional_lombardia": 234.46,
+          "municipal_milano": 0,
+          "total": 234.46
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 871.78,
+          "supplementary_treatment": 0,
+          "total": 871.78
+        },
+        "net_annual": 17432.62,
+        "net_monthly_average_14_installments": 1245.19
+      },
+      "derivation": [
+        "Nessun esonero contributivo nel 2025 (istituto spento). Contributo IVS = 20000 × 9,19% = 1838,00. Imponibile fiscale = 20000 − 1838,00 = 18162,00.",
+        "IRPEF lorda = 18162 × 23% = 4177,26.",
+        "Detrazione: imponibile 18162, banda 15.000-25.000, 1910+1190×(28000−18162)/13000 = 1910+900,56 = 2810,56.",
+        "Imposta netta = 4177,26 − 2810,56 = 1366,70.",
+        "Somma non imponibile: total_income 18162 ≤ 20.000, eligibile. employment_income 18162 > 15.000, aliquota 4,8%: 18162×4,8% = 871,78.",
+        "Trattamento integrativo: imponibile 15.000-28.000, capienza = max(0, 2810,56−4177,26) = 0. Importo 0.",
+        "Addizionale regionale: 184,50 + 3162×1,58% = 184,50+49,96 = 234,46. Comunale: esente.",
+        "Netto annuo = 20000 − 1838,00 − 1366,70 − 234,46 + 871,78 = 17432,62. Netto mensile su 14 = 1245,19."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Stessa RAL del caso 2024_ral_20000_esonero_band1 e di 2026_ral_20000_cross_year: isola l'effetto del passaggio dall'esonero contributivo (2024) alla somma non imponibile più ulteriore detrazione (2025-2026) a parità di lordo. Copre anche il primo scaglione IRPEF.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_30000_cross_year",
+      "tax_year": 2025,
+      "label": "RAL 30.000, confronto fra i tre anni (RAL richiesta esplicitamente dal mandato)",
+      "inputs": {
+        "annual_gross_pay_RAL": 30000,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 2757,
+          "contribution_base_used": 30000
+        },
+        "taxable_income": 27243,
+        "gross_tax": 6265.89,
+        "tax_credits": {
+          "employment_income_tax_credit": 2044.29,
+          "low_income_additional_tax_credit": 1000,
+          "high_income_tax_credit_reduction": 0,
+          "total": 3044.29
+        },
+        "net_irpef_due": 3221.6,
+        "local_surtaxes": {
+          "regional_lombardia": 377.94,
+          "municipal_milano": 217.94,
+          "total": 595.88
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 23425.52,
+        "net_monthly_average_14_installments": 1673.25
+      },
+      "derivation": [
+        "Contributo IVS = 30000 × 9,19% = 2757,00. Imponibile fiscale = 30000 − 2757,00 = 27243,00.",
+        "IRPEF lorda = 27243 × 23% = 6265,89 (interamente nel primo scaglione, sotto 28.000).",
+        "Detrazione: imponibile 27243, banda con maggiorazione (25.000-28.000), 1975+1190×(28000−27243)/13000 = 1975+69,29 = 2044,29.",
+        "Ulteriore detrazione cuneo: total_income 27243, banda 20.000-32.000, 1000,00 flat.",
+        "Imposta netta = 6265,89 − (2044,29+1000,00) = 3221,60.",
+        "Addizionale comunale: 27243×0,8% = 217,94. Addizionale regionale: 15000×1,23% + 12243×1,58% = 184,50+193,44 = 377,94.",
+        "Netto annuo = 30000 − 2757,00 − 3221,60 − (377,94+217,94) + 0 = 23425,52. Netto mensile su 14 = 1673,25."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Stessa RAL del caso 2024_ral_30000_esonero_band2 e di 2026_ral_30000_cross_year: RAL esplicitamente richiesta per isolare l'effetto degli istituti attivi anno per anno a parità di lordo.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_60000_additional_contribution_rate",
+      "tax_year": 2025,
+      "label": "RAL 60.000: attivazione dell'aliquota contributiva aggiuntiva dell'1% e terzo scaglione IRPEF",
+      "inputs": {
+        "annual_gross_pay_RAL": 60000,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 5559.52,
+          "contribution_base_used": 60000
+        },
+        "taxable_income": 54440.48,
+        "gross_tax": 16049.41,
+        "tax_credits": {
+          "employment_income_tax_credit": 0,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 0
+        },
+        "net_irpef_due": 16049.41,
+        "local_surtaxes": {
+          "regional_lombardia": 845.12,
+          "municipal_milano": 435.52,
+          "total": 1280.64
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 37110.43,
+        "net_monthly_average_14_installments": 2650.75
+      },
+      "derivation": [
+        "Base contributiva = min(60000, 120606,90) = 60000 (sotto il massimale). Eccedenza sulla prima fascia pensionabile = 60000 − 55448 = 4552.",
+        "Contributo = 60000×9,19% + 4552×1% = 5514,00 + 45,52 = 5559,52.",
+        "Imponibile fiscale = 60000 − 5559,52 = 54440,48.",
+        "IRPEF lorda: 28000×23% + 22000×35% + 4440,48×43% = 6440,00+7700,00+1909,41 = 16049,41.",
+        "Detrazione lavoro dipendente: imponibile 54440,48 > 50.000, importo 0. Ulteriore detrazione cuneo: total_income > 40.000, importo 0. Imposta netta = 16049,41.",
+        "Addizionale comunale: 54440,48×0,8% = 435,52. Addizionale regionale: 184,50+205,40+22000×1,72%+4440,48×1,73% = 184,50+205,40+378,40+76,82 = 845,12.",
+        "Trattamento integrativo e somma non imponibile: entrambi fuori soglia, 0.",
+        "Netto annuo = 60000 − 5559,52 − 16049,41 − (845,12+435,52) + 0 = 37110,43. Netto mensile su 14 = 2650,75."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Attivazione dell'aliquota aggiuntiva dell'1% sulla quota di retribuzione oltre la prima fascia pensionabile (55.448 nel 2025). Copre anche il terzo scaglione IRPEF (oltre 50.000) e l'azzeramento totale della detrazione lavoro dipendente.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2025_ral_130000_contribution_ceiling",
+      "tax_year": 2025,
+      "label": "RAL 130.000: massimale contributivo superato",
+      "inputs": {
+        "annual_gross_pay_RAL": 130000,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 11735.36,
+          "contribution_base_used": 120606.9
+        },
+        "taxable_income": 118264.64,
+        "gross_tax": 43493.8,
+        "tax_credits": {
+          "employment_income_tax_credit": 0,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 0
+        },
+        "net_irpef_due": 43493.8,
+        "local_surtaxes": {
+          "regional_lombardia": 1949.28,
+          "municipal_milano": 946.12,
+          "total": 2895.4
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 71875.44,
+        "net_monthly_average_14_installments": 5133.96
+      },
+      "derivation": [
+        "Base contributiva = min(130000, 120606,90) = 120606,90 (massimale raggiunto). Eccedenza sulla prima fascia pensionabile = 120606,90 − 55448 = 65158,90.",
+        "Contributo = 120606,90×9,19% + 65158,90×1% = 11083,77 + 651,59 = 11735,36.",
+        "Imponibile fiscale = 130000 − 11735,36 = 118264,64.",
+        "IRPEF lorda: 28000×23%+22000×35%+68264,64×43% = 6440,00+7700,00+29353,80 = 43493,80.",
+        "Detrazione e ulteriore detrazione cuneo: entrambe fuori soglia, 0. Imposta netta = 43493,80.",
+        "Addizionale comunale: 118264,64×0,8% = 946,12. Addizionale regionale: 184,50+205,40+378,40+68264,64×1,73% = 184,50+205,40+378,40+1180,98 = 1949,28.",
+        "Netto annuo = 130000 − 11735,36 − 43493,80 − (1949,28+946,12) + 0 = 71875,44. Netto mensile su 14 = 5133,96."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2025 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2025 (1%) e first_pension_bracket_annual (55.448), art. 3-ter D.L. 384/1992, circolare INPS n. 26/2025, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2025 (120.606,90), art. 2 comma 18 L. 335/1995, circolare INPS n. 38/2025, fonte primaria letta, cifra esatta per conventions.source_value_precision",
+        "income_tax.brackets 2025 (23% fino a 28.000, 35% fino a 50.000, 43% oltre), art. 1 comma 2 lett. a) L. 207/2024, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2025, con entitlement_gate (correttivo 75 euro a regime), art. 1 D.L. 3/2020 conv. L. 21/2020, come modificato da art. 1 comma 3 L. 207/2024, fonte primaria letta"
+      ],
+      "verifies": "Massimale contributivo annuo (120.606,90 nel 2025, cifra esatta della fonte per conventions.source_value_precision): sopra questa soglia la base contributiva non cresce più con la RAL. Copre anche il terzo scaglione IRPEF e l'aliquota aggiuntiva dell'1%.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2026_ral_20000_cross_year",
+      "tax_year": 2026,
+      "label": "RAL 20.000, confronto fra i tre anni (2026, parametri cuneo invariati rispetto al 2025)",
+      "inputs": {
+        "annual_gross_pay_RAL": 20000,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 1838,
+          "contribution_base_used": 20000
+        },
+        "taxable_income": 18162,
+        "gross_tax": 4177.26,
+        "tax_credits": {
+          "employment_income_tax_credit": 2810.56,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 2810.56
+        },
+        "net_irpef_due": 1366.7,
+        "local_surtaxes": {
+          "regional_lombardia": 234.46,
+          "municipal_milano": 0,
+          "total": 234.46
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 871.78,
+          "supplementary_treatment": 0,
+          "total": 871.78
+        },
+        "net_annual": 17432.62,
+        "net_monthly_average_14_installments": 1245.19
+      },
+      "derivation": [
+        "Contributo IVS = 20000 × 9,19% = 1838,00 (identico al 2025: aliquota, prima fascia pensionabile e massimale non incidono a questo livello di RAL). Imponibile fiscale = 18162,00.",
+        "IRPEF lorda = 18162 × 23% = 4177,26 (primo scaglione, invariato fra 2025 e 2026).",
+        "Detrazione: 1910+1190×(28000−18162)/13000 = 2810,56. Imposta netta = 1366,70.",
+        "Somma non imponibile: 18162×4,8% = 871,78 (bande cuneo 2026 identiche al 2025).",
+        "Trattamento integrativo: capienza 0.",
+        "Addizionale regionale: 234,46. Comunale: esente.",
+        "Netto annuo = 20000 − 1838,00 − 1366,70 − 234,46 + 871,78 = 17432,62. Netto mensile su 14 = 1245,19."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2026 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2026 (1%) e first_pension_bracket_annual (56.224), art. 3-ter D.L. 384/1992, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2026 (122.295), art. 2 comma 18 L. 335/1995, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "income_tax.brackets 2026 (23% fino a 28.000, 33% fino a 50.000, 43% oltre), art. 1 comma 3 L. 199/2025, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.high_income_tax_credit_reduction (2026), art. 1 comma 4 L. 199/2025, nuovo art. 16-ter comma 5-bis TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2026, invariato rispetto al 2025, nessuna modifica rilevata nella L. 199/2025, fonte primaria letta"
+      ],
+      "verifies": "Chiude il confronto RAL 20.000 fra i tre anni insieme a 2024_ral_20000_esonero_band1 e 2025_ral_20000_cross_year. I risultati 2025 e 2026 coincidono perché nessun parametro rilevante a questo livello di reddito cambia fra i due anni.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2026_ral_30000_cross_year",
+      "tax_year": 2026,
+      "label": "RAL 30.000, confronto fra i tre anni (2026, imponibile ancora sotto i 28.000)",
+      "inputs": {
+        "annual_gross_pay_RAL": 30000,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 2757,
+          "contribution_base_used": 30000
+        },
+        "taxable_income": 27243,
+        "gross_tax": 6265.89,
+        "tax_credits": {
+          "employment_income_tax_credit": 2044.29,
+          "low_income_additional_tax_credit": 1000,
+          "high_income_tax_credit_reduction": 0,
+          "total": 3044.29
+        },
+        "net_irpef_due": 3221.6,
+        "local_surtaxes": {
+          "regional_lombardia": 377.94,
+          "municipal_milano": 217.94,
+          "total": 595.88
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 23425.52,
+        "net_monthly_average_14_installments": 1673.25
+      },
+      "derivation": [
+        "Contributo IVS = 30000 × 9,19% = 2757,00. Imponibile fiscale = 27243,00, identico al 2025.",
+        "IRPEF lorda = 27243 × 23% = 6265,89: stesso valore del 2025, perché l'intero imponibile resta nel primo scaglione, dove l'aliquota non è cambiata.",
+        "Detrazione: 1975+1190×(28000−27243)/13000 = 2044,29. Ulteriore detrazione cuneo: 1000,00 flat. Imposta netta = 3221,60.",
+        "Addizionale comunale: 217,94. Addizionale regionale: 377,94.",
+        "Netto annuo = 30000 − 2757,00 − 3221,60 − (377,94+217,94) + 0 = 23425,52. Netto mensile su 14 = 1673,25."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2026 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2026 (1%) e first_pension_bracket_annual (56.224), art. 3-ter D.L. 384/1992, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2026 (122.295), art. 2 comma 18 L. 335/1995, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "income_tax.brackets 2026 (23% fino a 28.000, 33% fino a 50.000, 43% oltre), art. 1 comma 3 L. 199/2025, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.high_income_tax_credit_reduction (2026), art. 1 comma 4 L. 199/2025, nuovo art. 16-ter comma 5-bis TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2026, invariato rispetto al 2025, nessuna modifica rilevata nella L. 199/2025, fonte primaria letta"
+      ],
+      "verifies": "Chiude il confronto RAL 30.000 fra i tre anni insieme a 2024_ral_30000_esonero_band2 e 2025_ral_30000_cross_year. A questa RAL l'imponibile fiscale (27.243) resta sotto i 28.000: il taglio della seconda aliquota IRPEF dal 35% al 33% (L. 199/2025) qui non produce differenze rispetto al 2025, perché non si entra nel secondo scaglione. Il caso 2026_ral_40000_bracket2_rate_cut copre invece un reddito che nel secondo scaglione ci entra davvero.",
+      "tolerance_eur": 0.01,
+      "note": "Il valore coincide esattamente con 2025_ral_30000_cross_year: a questa RAL la riforma dello scaglione 2026 è invisibile, perché l'imponibile fiscale non supera i 28.000. È un risultato voluto, non un errore di copia: dimostra che RAL 30.000 non è, in questo rulebook, un buon caso per mostrare il cambio di aliquota. Quel compito lo svolge 2026_ral_40000_bracket2_rate_cut."
+    },
+    {
+      "id": "2026_ral_40000_bracket2_rate_cut",
+      "tax_year": 2026,
+      "label": "RAL 40.000: secondo scaglione IRPEF al 33% invece del 35%",
+      "inputs": {
+        "annual_gross_pay_RAL": 40000,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 3676,
+          "contribution_base_used": 40000
+        },
+        "taxable_income": 36324,
+        "gross_tax": 9186.92,
+        "tax_credits": {
+          "employment_income_tax_credit": 1187.33,
+          "low_income_additional_tax_credit": 459.5,
+          "high_income_tax_credit_reduction": 0,
+          "total": 1646.83
+        },
+        "net_irpef_due": 7540.09,
+        "local_surtaxes": {
+          "regional_lombardia": 533.07,
+          "municipal_milano": 290.59,
+          "total": 823.66
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 27960.25,
+        "net_monthly_average_14_installments": 1997.16
+      },
+      "derivation": [
+        "Contributo IVS = 40000 × 9,19% = 3676,00. Imponibile fiscale = 40000 − 3676,00 = 36324,00.",
+        "IRPEF lorda: 28000×23% + (36324−28000)×33% = 6440,00 + 8324×33% = 6440,00+2746,92 = 9186,92.",
+        "Confronto: con l'aliquota 2024/2025 (35%) sulla stessa quota si sarebbe pagato 8324×35% = 2913,40, cioè 166,48 euro in più. La differenza è interamente il taglio della seconda aliquota, non un effetto di altri istituti.",
+        "Detrazione: imponibile 36324, banda 35.000-50.000, 1910×(50000−36324)/22000 = 1187,33. Ulteriore detrazione cuneo: banda 32.000-40.000, 1000×(40000−36324)/8000 = 459,50.",
+        "Imposta netta = 9186,92 − (1187,33+459,50) = 7540,09.",
+        "Addizionale comunale: 36324×0,8% = 290,59. Addizionale regionale: 184,50+205,40+8324×1,72% = 184,50+205,40+143,17 = 533,07.",
+        "Netto annuo = 40000 − 3676,00 − 7540,09 − (533,07+290,59) + 0 = 27960,25. Netto mensile su 14 = 1997,16."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2026 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2026 (1%) e first_pension_bracket_annual (56.224), art. 3-ter D.L. 384/1992, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2026 (122.295), art. 2 comma 18 L. 335/1995, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "income_tax.brackets 2026 (23% fino a 28.000, 33% fino a 50.000, 43% oltre), art. 1 comma 3 L. 199/2025, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.high_income_tax_credit_reduction (2026), art. 1 comma 4 L. 199/2025, nuovo art. 16-ter comma 5-bis TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2026, invariato rispetto al 2025, nessuna modifica rilevata nella L. 199/2025, fonte primaria letta"
+      ],
+      "verifies": "Copre il secondo scaglione IRPEF nel 2026, dopo il taglio dal 35% al 33% dell'art. 1 comma 3 L. 199/2025. A imponibile invariato, la quota di reddito nel secondo scaglione sconta due punti percentuali in meno rispetto al 2024 e al 2025.",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2026_ral_211900_high_income_at_200000",
+      "tax_year": 2026,
+      "label": "RAL 211.899,62 (imponibile 200.000): appena dentro la soglia dei 200.000, nessuna riduzione della detrazione",
+      "inputs": {
+        "annual_gross_pay_RAL": 211899.62,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 11899.62,
+          "contribution_base_used": 122295
+        },
+        "taxable_income": 200000,
+        "gross_tax": 78200,
+        "tax_credits": {
+          "employment_income_tax_credit": 0,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 0
+        },
+        "net_irpef_due": 78200,
+        "local_surtaxes": {
+          "regional_lombardia": 3363.3,
+          "municipal_milano": 1600,
+          "total": 4963.3
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 116836.7,
+        "net_monthly_average_14_installments": 8345.48
+      },
+      "derivation": [
+        "Base contributiva = min(211899,62, 122295) = 122295 (massimale). Eccedenza sulla prima fascia pensionabile = 122295 − 56224 = 66071. Contributo = 122295×9,19% + 66071×1% = 11238,9105 + 660,71 = 11899,6205, arrotondato a 11899,62.",
+        "Imponibile fiscale = 211899,62 − 11899,62 = 200000,00.",
+        "IRPEF lorda: 28000×23%+22000×33%+150000×43% = 6440,00+7260,00+64500,00 = 78200,00.",
+        "Detrazione lavoro dipendente: imponibile > 50.000, importo 0. Ulteriore detrazione cuneo: importo 0. Riduzione alte detrazioni: imponibile 200000 ≤ 200.000, banda inclusiva, importo 0.",
+        "Totale detrazioni = max(0, 0+0-0) = 0. Imposta netta = 78200,00.",
+        "Addizionale comunale: 200000×0,8% = 1600,00. Addizionale regionale: 184,50+205,40+378,40+150000×1,73% = 184,50+205,40+378,40+2595,00 = 3363,30.",
+        "Netto annuo = 211899,62 − 11899,62 − 78200,00 − (3363,30+1600,00) + 0 = 116836,70. Netto mensile su 14 = 8345,48."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2026 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2026 (1%) e first_pension_bracket_annual (56.224), art. 3-ter D.L. 384/1992, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2026 (122.295), art. 2 comma 18 L. 335/1995, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "income_tax.brackets 2026 (23% fino a 28.000, 33% fino a 50.000, 43% oltre), art. 1 comma 3 L. 199/2025, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.high_income_tax_credit_reduction (2026), art. 1 comma 4 L. 199/2025, nuovo art. 16-ter comma 5-bis TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2026, invariato rispetto al 2025, nessuna modifica rilevata nella L. 199/2025, fonte primaria letta"
+      ],
+      "verifies": "Soglia di attivazione della riduzione di 440 euro delle detrazioni per redditi complessivi oltre 200.000 euro, misura attiva solo nel 2026. A 200.000 esatti la riduzione non si applica ancora (banda 'fino a 200.000' inclusiva). Il caso è anche sopra il massimale contributivo e sopra la prima fascia pensionabile: base contributiva sempre pari al massimale (122.295).",
+      "tolerance_eur": 0.01
+    },
+    {
+      "id": "2026_ral_211901_high_income_above_200000",
+      "tax_year": 2026,
+      "label": "RAL 211.900,62 (imponibile 200.001): appena sopra i 200.000, riduzione di 440 euro attivata",
+      "inputs": {
+        "annual_gross_pay_RAL": 211900.62,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 11899.62,
+          "contribution_base_used": 122295
+        },
+        "taxable_income": 200001,
+        "gross_tax": 78200.43,
+        "tax_credits": {
+          "employment_income_tax_credit": 0,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 440,
+          "total": 0
+        },
+        "net_irpef_due": 78200.43,
+        "local_surtaxes": {
+          "regional_lombardia": 3363.32,
+          "municipal_milano": 1600.01,
+          "total": 4963.33
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 116837.24,
+        "net_monthly_average_14_installments": 8345.52
+      },
+      "derivation": [
+        "Base contributiva = 122295 (massimale, invariata rispetto al caso precedente perché entrambe le RAL superano il massimale). Contributo = 11899,62, identico al caso sotto soglia.",
+        "Imponibile fiscale = 211900,62 − 11899,62 = 200001,00.",
+        "IRPEF lorda: 6440,00+7260,00+150001×43% = 6440,00+7260,00+64500,43 = 78200,43.",
+        "Detrazione lavoro dipendente e ulteriore detrazione cuneo: entrambe 0 (imponibile ben oltre le rispettive soglie). Riduzione alte detrazioni: imponibile 200001 > 200.000, importo 440.",
+        "Totale detrazioni = max(0, 0+0−440) = 0 (il totale non scende sotto zero, per nota esplicita del rulebook). Imposta netta = 78200,43.",
+        "Addizionale comunale: 200001×0,8% = 1600,01. Addizionale regionale: 184,50+205,40+378,40+150001×1,73% = 3363,32.",
+        "Netto annuo = 211900,62 − 11899,62 − 78200,43 − (3363,32+1600,01) + 0 = 116837,24. Netto mensile su 14 = 8345,52."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2026 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2026 (1%) e first_pension_bracket_annual (56.224), art. 3-ter D.L. 384/1992, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2026 (122.295), art. 2 comma 18 L. 335/1995, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "income_tax.brackets 2026 (23% fino a 28.000, 33% fino a 50.000, 43% oltre), art. 1 comma 3 L. 199/2025, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.high_income_tax_credit_reduction (2026), art. 1 comma 4 L. 199/2025, nuovo art. 16-ter comma 5-bis TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2026, invariato rispetto al 2025, nessuna modifica rilevata nella L. 199/2025, fonte primaria letta"
+      ],
+      "verifies": "Stesso confine, un euro sopra: la riduzione di 440 euro dell'art. 16-ter comma 5-bis TUIR (L. 199/2025) si attiva. In questo punto del dominio il totale delle detrazioni lavoro dipendente e cuneo è già zero, quindi la riduzione non ha effetto pratico sull'imposta netta: resta comunque un valore atteso non nullo e distinto da zero, perché il rulebook chiede di riportare l'importo della riduzione stessa, non solo il suo effetto sull'imposta.",
+      "tolerance_eur": 0.01,
+      "note": "La riduzione di 440 euro qui è strutturalmente senza effetto, perché a questo livello di reddito le detrazioni che dovrebbe ridurre sono già a zero: il totale non può scendere sotto zero, per nota esplicita del rulebook sull'istituto high_income_tax_credit_reduction. L'importo atteso di 440 va inteso come il valore della banda dell'istituto, non come una riduzione effettiva dell'imposta netta in questo punto del dominio. Il caso vale come prova che il motore applica comunque la banda e non la salta."
+    },
+    {
+      "id": "2026_ral_38542_art13_maggiorazione_uscita_below_35000",
+      "tax_year": 2026,
+      "label": "RAL 38.542,01 (imponibile 35.000), 2026: ultimo punto della maggiorazione dei 65 euro dentro il secondo scaglione al 33%",
+      "inputs": {
+        "annual_gross_pay_RAL": 38542.01,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 3542.01,
+          "contribution_base_used": 38542.01
+        },
+        "taxable_income": 35000,
+        "gross_tax": 8750,
+        "tax_credits": {
+          "employment_income_tax_credit": 1367.27,
+          "low_income_additional_tax_credit": 625,
+          "high_income_tax_credit_reduction": 0,
+          "total": 1992.27
+        },
+        "net_irpef_due": 6757.73,
+        "local_surtaxes": {
+          "regional_lombardia": 510.3,
+          "municipal_milano": 280,
+          "total": 790.3
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 27451.97,
+        "net_monthly_average_14_installments": 1960.86
+      },
+      "derivation": [
+        "Contributo IVS = 38542,01 × 9,19% = 3542,01: identico al 2025, perché l'aliquota IVS non cambia e la RAL resta sotto la prima fascia pensionabile in entrambi gli anni. Imponibile fiscale = 35000,00, identico al gemello 2025.",
+        "IRPEF lorda 2026, aliquota del secondo scaglione al 33% (contro 35% nel 2025): 28000×23% + 7000×33% = 6440,00 + 2310,00 = 8750,00.",
+        "Detrazione lavoro dipendente: imponibile 35000, ultima riga della banda con maggiorazione, 65 + 1910×(50000−35000)/22000 = 1367,27, identica al 2025 (le bande dell'art. 13 non cambiano fra 2025 e 2026).",
+        "Ulteriore detrazione cuneo: banda 32.000-40.000, 1000×(40000−35000)/8000 = 625,00, identica al 2025.",
+        "Imposta netta = 8750,00 − (1367,27+625,00) = 6757,73.",
+        "Addizionale comunale: 35000×0,8% = 280,00. Addizionale regionale: 184,50+205,40+7000×1,72% = 510,30. Entrambe identiche al 2025, perché le addizionali locali non dipendono dagli scaglioni IRPEF.",
+        "Netto annuo = 38542,01 − 3542,01 − 6757,73 − (510,30+280,00) + 0 = 27451,97. Netto mensile su 14 = 1960,86."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2026 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2026 (1%) e first_pension_bracket_annual (56.224), art. 3-ter D.L. 384/1992, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2026 (122.295), art. 2 comma 18 L. 335/1995, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "income_tax.brackets 2026 (23% fino a 28.000, 33% fino a 50.000, 43% oltre), art. 1 comma 3 L. 199/2025, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.high_income_tax_credit_reduction (2026), art. 1 comma 4 L. 199/2025, nuovo art. 16-ter comma 5-bis TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2026, invariato rispetto al 2025, nessuna modifica rilevata nella L. 199/2025, fonte primaria letta"
+      ],
+      "verifies": "Gemello di 2025_ral_38542_art13_maggiorazione_uscita_below con la stessa RAL e lo stesso imponibile: isola l'effetto del taglio della seconda aliquota IRPEF (dal 35% al 33%) su un confine che sta dentro il secondo scaglione, dove il 2026 diverge davvero dal 2025.",
+      "tolerance_eur": 0.01,
+      "note": "Differenza rispetto al gemello 2025_ral_38542_art13_maggiorazione_uscita_below: netto annuo più alto di 140,00 euro (27451,97 contro 27311,97). Spiegazione: la quota di imponibile compresa fra 28.000 e 35.000 (7.000 euro) sconta due punti percentuali in meno di IRPEF nel 2026, 7000 × 2% = 140,00 euro esatti. Nessun altro istituto entra in gioco: detrazioni, addizionali e contributi restano identici perché dipendono dallo stesso imponibile, non dallo scaglione. Se lo scarto misurato da un motore non fosse esattamente 140,00 euro, l'errore starebbe nell'applicazione degli scaglioni 2026 o nel loro riuso indebito dal 2025."
+    },
+    {
+      "id": "2026_ral_38543_art13_maggiorazione_uscita_above_35000",
+      "tax_year": 2026,
+      "label": "RAL 38.543,11 (imponibile 35.001), 2026: appena fuori dalla maggiorazione, secondo scaglione al 33%",
+      "inputs": {
+        "annual_gross_pay_RAL": 38543.11,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 3542.11,
+          "contribution_base_used": 38543.11
+        },
+        "taxable_income": 35001,
+        "gross_tax": 8750.33,
+        "tax_credits": {
+          "employment_income_tax_credit": 1302.19,
+          "low_income_additional_tax_credit": 624.88,
+          "high_income_tax_credit_reduction": 0,
+          "total": 1927.06
+        },
+        "net_irpef_due": 6823.27,
+        "local_surtaxes": {
+          "regional_lombardia": 510.32,
+          "municipal_milano": 280.01,
+          "total": 790.33
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 27387.4,
+        "net_monthly_average_14_installments": 1956.24
+      },
+      "derivation": [
+        "Contributo IVS = 38543,11 × 9,19% = 3542,11, identico al 2025. Imponibile fiscale = 35001,00, identico al gemello 2025.",
+        "IRPEF lorda 2026: 28000×23% + 7001×33% = 6440,00 + 2310,33 = 8750,33.",
+        "Detrazione: imponibile 35001, banda 35.000-50.000 senza maggiorazione, 1910×(50000−35001)/22000 = 1302,19, identica al 2025.",
+        "Ulteriore detrazione cuneo: 1000×(40000−35001)/8000 = 624,88, identica al 2025.",
+        "Imposta netta = 8750,33 − (1302,19+624,88) = 6823,27.",
+        "Addizionale comunale: 35001×0,8% = 280,01. Addizionale regionale: 184,50+205,40+7001×1,72% = 510,32.",
+        "Netto annuo = 38543,11 − 3542,11 − 6823,27 − (510,32+280,01) + 0 = 27387,40. Netto mensile su 14 = 1956,24."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2026 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2026 (1%) e first_pension_bracket_annual (56.224), art. 3-ter D.L. 384/1992, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2026 (122.295), art. 2 comma 18 L. 335/1995, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "income_tax.brackets 2026 (23% fino a 28.000, 33% fino a 50.000, 43% oltre), art. 1 comma 3 L. 199/2025, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.high_income_tax_credit_reduction (2026), art. 1 comma 4 L. 199/2025, nuovo art. 16-ter comma 5-bis TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2026, invariato rispetto al 2025, nessuna modifica rilevata nella L. 199/2025, fonte primaria letta"
+      ],
+      "verifies": "Gemello di 2025_ral_38543_art13_maggiorazione_uscita_above. Conferma insieme al caso precedente che la maggiorazione esce dalla detrazione allo stesso punto (35.000) sia nel 2025 sia nel 2026: la discontinuità dell'art. 13 non si è spostata, solo l'aliquota sul tratto sottostante è cambiata.",
+      "tolerance_eur": 0.01,
+      "note": "Differenza rispetto al gemello 2025_ral_38543_art13_maggiorazione_uscita_above: netto annuo più alto di 140,02 euro (27387,40 contro 27247,38). Spiegazione: 7.001 euro di imponibile nel secondo scaglione a due punti percentuali in meno, 7001 × 2% = 140,02 euro. La differenza rispetto al caso gemello a 35.000 (140,00 euro) si spiega con l'euro aggiuntivo di imponibile nel secondo scaglione (1 × 2% = 0,02)."
+    },
+    {
+      "id": "2026_ral_55059_art13_azzeramento_below_50000",
+      "tax_year": 2026,
+      "label": "RAL 55.058,91 (imponibile 49.999), 2026: ultimo centesimo di detrazione, fine del secondo scaglione al 33%",
+      "inputs": {
+        "annual_gross_pay_RAL": 55058.91,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 5059.91,
+          "contribution_base_used": 55058.91
+        },
+        "taxable_income": 49999,
+        "gross_tax": 13699.67,
+        "tax_credits": {
+          "employment_income_tax_credit": 0.09,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 0.09
+        },
+        "net_irpef_due": 13699.58,
+        "local_surtaxes": {
+          "regional_lombardia": 768.28,
+          "municipal_milano": 399.99,
+          "total": 1168.27
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 35131.15,
+        "net_monthly_average_14_installments": 2509.37
+      },
+      "derivation": [
+        "Contributo IVS = 55058,91 × 9,19% = 5059,91 (RAL sotto la prima fascia pensionabile 2026, 56.224: nessuna aliquota aggiuntiva, come nel 2025). Imponibile fiscale = 49999,00, identico al gemello 2025.",
+        "IRPEF lorda 2026: 28000×23% + 21999×33% = 6440,00 + 7259,67 = 13699,67.",
+        "Detrazione: imponibile 49999, banda 35.000-50.000, 1910×(50000−49999)/22000 = 0,09, identica al 2025 (le bande dell'art. 13 non cambiano).",
+        "Ulteriore detrazione cuneo: total_income 49999 > 40.000, importo 0.",
+        "Imposta netta = 13699,67 − 0,09 = 13699,58.",
+        "Addizionale comunale: 49999×0,8% = 399,99. Addizionale regionale: 184,50+205,40+21999×1,72% = 768,28. Entrambe identiche al 2025.",
+        "Netto annuo = 55058,91 − 5059,91 − 13699,58 − (768,28+399,99) + 0 = 35131,15. Netto mensile su 14 = 2509,37."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2026 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2026 (1%) e first_pension_bracket_annual (56.224), art. 3-ter D.L. 384/1992, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2026 (122.295), art. 2 comma 18 L. 335/1995, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "income_tax.brackets 2026 (23% fino a 28.000, 33% fino a 50.000, 43% oltre), art. 1 comma 3 L. 199/2025, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.high_income_tax_credit_reduction (2026), art. 1 comma 4 L. 199/2025, nuovo art. 16-ter comma 5-bis TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2026, invariato rispetto al 2025, nessuna modifica rilevata nella L. 199/2025, fonte primaria letta"
+      ],
+      "verifies": "Gemello di 2025_ral_55059_art13_azzeramento_below_50000. La soglia dei 50.000 chiude insieme due cose: l'azzeramento della detrazione dell'art. 13 e la fine del secondo scaglione IRPEF, l'unico scaglione la cui aliquota è cambiata nel 2026.",
+      "tolerance_eur": 0.01,
+      "note": "Differenza rispetto al gemello 2025_ral_55059_art13_azzeramento_below_50000: netto annuo più alto di 439,98 euro (35131,15 contro 34691,17). Spiegazione: 21.999 euro di imponibile nel secondo scaglione a due punti percentuali in meno, 21999 × 2% = 439,98 euro. È il caso con lo scarto più vicino ai 440,00 euro pieni (22.000 × 2%) fra tutte le coppie aggiunte, perché quasi tutto il secondo scaglione è coperto."
+    },
+    {
+      "id": "2026_ral_55061_art13_azzeramento_above_50000",
+      "tax_year": 2026,
+      "label": "RAL 55.061,12 (imponibile 50.001), 2026: detrazione a zero, primo euro nel terzo scaglione",
+      "inputs": {
+        "annual_gross_pay_RAL": 55061.12,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 5060.12,
+          "contribution_base_used": 55061.12
+        },
+        "taxable_income": 50001,
+        "gross_tax": 13700.43,
+        "tax_credits": {
+          "employment_income_tax_credit": 0,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 0
+        },
+        "net_irpef_due": 13700.43,
+        "local_surtaxes": {
+          "regional_lombardia": 768.32,
+          "municipal_milano": 400.01,
+          "total": 1168.33
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 35132.24,
+        "net_monthly_average_14_installments": 2509.45
+      },
+      "derivation": [
+        "Contributo IVS = 55061,12 × 9,19% = 5060,12, identico al 2025. Imponibile fiscale = 50001,00, identico al gemello 2025.",
+        "IRPEF lorda 2026, tre scaglioni: 28000×23% + 22000×33% + 1×43% = 6440,00 + 7260,00 + 0,43 = 13700,43. Il terzo scaglione (43%) è lo stesso del 2025: la riforma tocca solo il secondo.",
+        "Detrazione: imponibile 50001 > 50.000, banda finale, importo 0, identico al 2025. Imposta netta = 13700,43.",
+        "Addizionale comunale: 50001×0,8% = 400,01. Addizionale regionale: 184,50+205,40+22000×1,72%+1×1,73% = 768,32.",
+        "Netto annuo = 55061,12 − 5060,12 − 13700,43 − (768,32+400,01) + 0 = 35132,24. Netto mensile su 14 = 2509,45."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2026 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2026 (1%) e first_pension_bracket_annual (56.224), art. 3-ter D.L. 384/1992, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2026 (122.295), art. 2 comma 18 L. 335/1995, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "income_tax.brackets 2026 (23% fino a 28.000, 33% fino a 50.000, 43% oltre), art. 1 comma 3 L. 199/2025, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.high_income_tax_credit_reduction (2026), art. 1 comma 4 L. 199/2025, nuovo art. 16-ter comma 5-bis TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2026, invariato rispetto al 2025, nessuna modifica rilevata nella L. 199/2025, fonte primaria letta"
+      ],
+      "verifies": "Gemello di 2025_ral_55061_art13_azzeramento_above_50000. Conferma che a 50.001 la detrazione dell'art. 13 è zero in entrambi gli anni, e che il terzo scaglione (43%) non è mai stato toccato dalla L. 199/2025.",
+      "tolerance_eur": 0.01,
+      "note": "Differenza rispetto al gemello 2025_ral_55061_art13_azzeramento_above_50000: netto annuo più alto di esattamente 440,00 euro (35132,24 contro 34692,24), il pieno risparmio su 22.000 euro di imponibile a due punti percentuali in meno (22000 × 2% = 440,00). È il punto del dominio dove la coppia sopra/sotto i 50.000 mostra lo scarto massimo, perché qui l'intero secondo scaglione (28.000-50.000) è coperto e nessun euro ricade ancora nel terzo scaglione al 43%, invariato."
+    },
+    {
+      "id": "2026_ral_44047_cuneo_additional_credit_phaseout_below_40000",
+      "tax_year": 2026,
+      "label": "RAL 44.046,91 (imponibile 39.999), 2026: ulteriore detrazione cuneo appena prima dell'azzeramento a 40.000",
+      "inputs": {
+        "annual_gross_pay_RAL": 44046.91,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 4047.91,
+          "contribution_base_used": 44046.91
+        },
+        "taxable_income": 39999,
+        "gross_tax": 10399.67,
+        "tax_credits": {
+          "employment_income_tax_credit": 868.27,
+          "low_income_additional_tax_credit": 0.13,
+          "high_income_tax_credit_reduction": 0,
+          "total": 868.39
+        },
+        "net_irpef_due": 9531.28,
+        "local_surtaxes": {
+          "regional_lombardia": 596.28,
+          "municipal_milano": 319.99,
+          "total": 916.27
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 29551.45,
+        "net_monthly_average_14_installments": 2110.82
+      },
+      "derivation": [
+        "Contributo IVS = 44046,91 × 9,19% = 4047,91, identico al 2025. Imponibile fiscale = 39999,00, identico al gemello 2025.",
+        "IRPEF lorda 2026: 28000×23% + 11999×33% = 6440,00 + 3959,67 = 10399,67.",
+        "Detrazione lavoro dipendente: imponibile 39999, banda 35.000-50.000, 1910×(50000−39999)/22000 = 868,27, identica al 2025.",
+        "Ulteriore detrazione cuneo: banda 32.000-40.000, 1000×(40000−39999)/8000 = 0,13, identica al 2025 (stesso arrotondamento a metà centesimo verso l'alto).",
+        "Imposta netta = 10399,67 − (868,27+0,13) = 9531,28.",
+        "Addizionale comunale: 39999×0,8% = 319,99. Addizionale regionale: 184,50+205,40+11999×1,72% = 596,28.",
+        "Netto annuo = 44046,91 − 4047,91 − 9531,28 − (596,28+319,99) + 0 = 29551,45. Netto mensile su 14 = 2110,82."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2026 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2026 (1%) e first_pension_bracket_annual (56.224), art. 3-ter D.L. 384/1992, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2026 (122.295), art. 2 comma 18 L. 335/1995, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "income_tax.brackets 2026 (23% fino a 28.000, 33% fino a 50.000, 43% oltre), art. 1 comma 3 L. 199/2025, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.high_income_tax_credit_reduction (2026), art. 1 comma 4 L. 199/2025, nuovo art. 16-ter comma 5-bis TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2026, invariato rispetto al 2025, nessuna modifica rilevata nella L. 199/2025, fonte primaria letta"
+      ],
+      "verifies": "Gemello di 2025_ral_44047_cuneo_additional_credit_phaseout_below_40000. La soglia di azzeramento dell'ulteriore detrazione a 40.000 non cambia fra 2025 e 2026 (istituto invariato), ma l'imposta lorda su cui quella detrazione si applica sì, perché 39.999 di imponibile è dentro il secondo scaglione.",
+      "tolerance_eur": 0.02,
+      "note": "Differenza rispetto al gemello 2025_ral_44047_cuneo_additional_credit_phaseout_below_40000: netto annuo più alto di 239,98 euro (29551,45 contro 29311,47), pari a 11.999 euro di imponibile nel secondo scaglione a due punti percentuali in meno (11999 × 2% = 239,98). L'ulteriore detrazione cuneo, oggetto di questo confine, resta invariata a 0,13 euro nei due anni: la soglia di azzeramento a 40.000 non si è spostata. Tolleranza allargata a 2 centesimi per lo stesso motivo del gemello 2025: l'importo di 0,13 euro nasce da un arrotondamento a metà centesimo esatto."
+    },
+    {
+      "id": "2026_ral_44049_cuneo_additional_credit_zero_above_40000",
+      "tax_year": 2026,
+      "label": "RAL 44.049,11 (imponibile 40.001), 2026: ulteriore detrazione cuneo azzerata sopra 40.000",
+      "inputs": {
+        "annual_gross_pay_RAL": 44049.11,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 4048.11,
+          "contribution_base_used": 44049.11
+        },
+        "taxable_income": 40001,
+        "gross_tax": 10400.33,
+        "tax_credits": {
+          "employment_income_tax_credit": 868.1,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 868.1
+        },
+        "net_irpef_due": 9532.23,
+        "local_surtaxes": {
+          "regional_lombardia": 596.32,
+          "municipal_milano": 320.01,
+          "total": 916.33
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 29552.44,
+        "net_monthly_average_14_installments": 2110.89
+      },
+      "derivation": [
+        "Contributo IVS = 44049,11 × 9,19% = 4048,11, identico al 2025. Imponibile fiscale = 40001,00, identico al gemello 2025.",
+        "IRPEF lorda 2026: 28000×23% + 12001×33% = 6440,00 + 3960,33 = 10400,33.",
+        "Detrazione lavoro dipendente: imponibile 40001, banda 35.000-50.000, 1910×(50000−40001)/22000 = 868,10, identica al 2025. Ulteriore detrazione cuneo: total_income 40001 > 40.000, importo 0, identico al 2025.",
+        "Imposta netta = 10400,33 − 868,10 = 9532,23.",
+        "Addizionale comunale: 40001×0,8% = 320,01. Addizionale regionale: 184,50+205,40+12001×1,72% = 596,32.",
+        "Netto annuo = 44049,11 − 4048,11 − 9532,23 − (596,32+320,01) + 0 = 29552,44. Netto mensile su 14 = 2110,89."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2026 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2026 (1%) e first_pension_bracket_annual (56.224), art. 3-ter D.L. 384/1992, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2026 (122.295), art. 2 comma 18 L. 335/1995, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "income_tax.brackets 2026 (23% fino a 28.000, 33% fino a 50.000, 43% oltre), art. 1 comma 3 L. 199/2025, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.high_income_tax_credit_reduction (2026), art. 1 comma 4 L. 199/2025, nuovo art. 16-ter comma 5-bis TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2026, invariato rispetto al 2025, nessuna modifica rilevata nella L. 199/2025, fonte primaria letta"
+      ],
+      "verifies": "Gemello di 2025_ral_44049_cuneo_additional_credit_zero_above_40000. Chiude la coppia sull'azzeramento a 40.000 nel 2026: la detrazione cuneo è zero in entrambi gli anni, la differenza di netto è tutta nell'aliquota IRPEF.",
+      "tolerance_eur": 0.01,
+      "note": "Differenza rispetto al gemello 2025_ral_44049_cuneo_additional_credit_zero_above_40000: netto annuo più alto di 240,02 euro (29552,44 contro 29312,42), pari a 12.001 euro di imponibile nel secondo scaglione a due punti percentuali in meno (12001 × 2% = 240,02)."
+    },
+    {
+      "id": "2026_ral_60000_additional_contribution_rate",
+      "tax_year": 2026,
+      "label": "RAL 60.000, 2026: attivazione dell'aliquota contributiva aggiuntiva dell'1% oltre la prima fascia pensionabile (56.224)",
+      "inputs": {
+        "annual_gross_pay_RAL": 60000,
+        "region": "lombardia",
+        "municipality": "milano",
+        "days_worked_in_year": 365,
+        "post_1996_pension_enrollment": true,
+        "dependents": 0,
+        "other_income": 0,
+        "monthly_installments_for_net_average": 14
+      },
+      "expected": {
+        "employee_contributions": {
+          "value": 5551.76,
+          "contribution_base_used": 60000
+        },
+        "taxable_income": 54448.24,
+        "gross_tax": 15612.74,
+        "tax_credits": {
+          "employment_income_tax_credit": 0,
+          "low_income_additional_tax_credit": 0,
+          "high_income_tax_credit_reduction": 0,
+          "total": 0
+        },
+        "net_irpef_due": 15612.74,
+        "local_surtaxes": {
+          "regional_lombardia": 845.25,
+          "municipal_milano": 435.59,
+          "total": 1280.84
+        },
+        "net_additions": {
+          "low_income_exempt_allowance": 0,
+          "supplementary_treatment": 0,
+          "total": 0
+        },
+        "net_annual": 37554.66,
+        "net_monthly_average_14_installments": 2682.48
+      },
+      "derivation": [
+        "Base contributiva = min(60000, 122295) = 60000 (sotto il massimale 2026). Eccedenza sulla prima fascia pensionabile 2026 = 60000 − 56224 = 3776 (contro 4552 nel 2025, perché la soglia è più alta di 776 euro).",
+        "Contributo = 60000×9,19% + 3776×1% = 5514,00 + 37,76 = 5551,76 (contro 5559,52 nel 2025: 7,76 euro di contributo in meno, esattamente 776 × 1%).",
+        "Imponibile fiscale = 60000 − 5551,76 = 54448,24 (contro 54440,48 nel 2025: 7,76 euro di imponibile in più, lo specchio del contributo più basso).",
+        "IRPEF lorda 2026, tre scaglioni: 28000×23% + 22000×33% + 4448,24×43% = 6440,00 + 7260,00 + 1912,74 = 15612,74.",
+        "Detrazione lavoro dipendente e ulteriore detrazione cuneo: imponibile oltre 50.000 e oltre 40.000, entrambe 0. Imposta netta = 15612,74.",
+        "Addizionale comunale: 54448,24×0,8% = 435,59. Addizionale regionale: 184,50+205,40+22000×1,72%+4448,24×1,73% = 184,50+205,40+378,40+76,95 = 845,25.",
+        "Netto annuo = 60000 − 5551,76 − 15612,74 − (845,25+435,59) + 0 = 37554,66. Netto mensile su 14 = 2682,48."
+      ],
+      "provenance": [
+        "employee_contributions.ivs_rate 2026 (9,19%), art. 3-bis D.L. 384/1992 conv. L. 438/1992, fonte primaria letta",
+        "employee_contributions.additional_rate_above_first_bracket 2026 (1%) e first_pension_bracket_annual (56.224), art. 3-ter D.L. 384/1992, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "employee_contributions.annual_contribution_ceiling 2026 (122.295), art. 2 comma 18 L. 335/1995, circolare INPS n. 6/2026, fonte primaria citata da secondarie concordanti",
+        "income_tax.brackets 2026 (23% fino a 28.000, 33% fino a 50.000, 43% oltre), art. 1 comma 3 L. 199/2025, fonte primaria letta",
+        "institutes.employment_income_tax_credit.bands (identiche nei tre anni), art. 13 comma 1 e comma 1.1 TUIR, fonte primaria letta",
+        "institutes.low_income_exempt_allowance.bands ed eligibility (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.low_income_additional_tax_credit.bands (2025-2026), art. 1 commi 4-9 L. 207/2024, fonte primaria letta",
+        "institutes.high_income_tax_credit_reduction (2026), art. 1 comma 4 L. 199/2025, nuovo art. 16-ter comma 5-bis TUIR, fonte primaria letta",
+        "local_surtaxes.regional.regions.lombardia.brackets (1,23%/1,58%/1,72%/1,73%, identiche nei tre anni), art. 72 comma 1 L.R. Lombardia 10/2003, fonte primaria letta",
+        "local_surtaxes.municipal.municipalities.milano (soglia 23.000 a scalino secco, aliquota 0,8%, identiche nei tre anni), delibera Comune di Milano n. 46/2020, fonte primaria letta (2026: fonte primaria citata da secondarie concordanti per proroga tacita)",
+        "institutes.supplementary_treatment 2026, invariato rispetto al 2025, nessuna modifica rilevata nella L. 199/2025, fonte primaria letta"
+      ],
+      "verifies": "Gemello di 2025_ral_60000_additional_contribution_rate. Nel 2026 la prima fascia pensionabile sale a 56.224 (da 55.448 nel 2025): la stessa RAL di 60.000 supera comunque la soglia e attiva l'aliquota aggiuntiva dell'1%, ma su una quota eccedente più piccola. Copre insieme il terzo scaglione IRPEF (43%, invariato) e il secondo (33%, tagliato).",
+      "tolerance_eur": 0.01,
+      "note": "Differenza rispetto al gemello 2025_ral_60000_additional_contribution_rate: netto annuo più alto di 444,23 euro (37554,66 contro 37110,43). Scomposizione: circa 436,67 euro dal taglio della seconda aliquota IRPEF sui 22.000 euro del secondo scaglione (poco meno del pieno 440,00 perché 7,76 euro di imponibile in più ricadono nel terzo scaglione al 43% invece che restare contributo), più 7,76 euro di contributo IVS in più trattenuto nel 2025 rispetto al 2026 sulla quota fra 55.448 e 56.224 tassata all'aliquota aggiuntiva nel 2025 e non nel 2026, meno 0,20 euro di addizionali locali leggermente più alte nel 2026 per il maggiore imponibile. Se la somma di queste tre componenti non tornasse a 444,23 euro, il conto del motore o il conto qui avrebbero un errore da isolare con la time machine della Fase 5."
+    }
+  ]
+}
